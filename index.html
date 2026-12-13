@@ -310,11 +310,13 @@
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v2/enquiries";
-        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v2/cards_by_mobile";
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v3/enquiries";
+        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v3/cards_chunked";
+        const CLOUD_CHUNK_SIZE = 20000; // 20KB per retained packet so broker never drops large PDFs/Images
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
         let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
+        let incomingCardChunks = {};
         let mqttClient = null;
         let activeSearchMobile = "";
 
@@ -601,10 +603,9 @@
 
                         readyCards.unshift(cardObj);
 
-                        // Publish with retain: true on mobile-specific topic so any customer phone can fetch it anytime!
+                        // Publish in 20KB retained chunks so any customer phone receives full PDF/Image reliably!
                         if (mqttClient && mqttClient.connected) {
-                            const perCardTopic = `${TOPIC_CARDS_BASE}/${mobile}/${cardObj.id}`;
-                            mqttClient.publish(perCardTopic, JSON.stringify(cardObj), { qos: 1, retain: true });
+                            await publishCardToCloudChunked(cardObj);
                         }
                     }
 
@@ -629,16 +630,39 @@
             });
         }
 
+        async function publishCardToCloudChunked(cardObj) {
+            const mob = normalizeMobile(cardObj.mobile);
+            const fullData = cardObj.dataUrl || "";
+            const totalChunks = Math.max(1, Math.ceil(fullData.length / CLOUD_CHUNK_SIZE));
+
+            for (let c = 0; c < totalChunks; c++) {
+                const packet = {
+                    cardId: cardObj.id,
+                    mobile: mob,
+                    name: cardObj.name,
+                    fileName: cardObj.fileName,
+                    fileType: cardObj.fileType,
+                    uploadedAt: cardObj.uploadedAt,
+                    chunkIndex: c,
+                    totalChunks: totalChunks,
+                    chunkData: fullData.slice(c * CLOUD_CHUNK_SIZE, (c + 1) * CLOUD_CHUNK_SIZE)
+                };
+                const chunkTopic = `${TOPIC_CARDS_BASE}/${mob}/${cardObj.id}/part_${c}`;
+                mqttClient.publish(chunkTopic, JSON.stringify(packet), { qos: 1, retain: true });
+                await new Promise(r => setTimeout(r, 40));
+            }
+        }
+
         function readAndCompressFile(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onerror = reject;
                 reader.onload = () => {
                     const raw = reader.result;
-                    if (file.type && file.type.startsWith("image/") && file.size > 300 * 1024) {
+                    if (file.type && file.type.startsWith("image/") && file.size > 180 * 1024) {
                         const img = new Image();
                         img.onload = () => {
-                            const maxW = 1200;
+                            const maxW = 1000;
                             let w = img.width, h = img.height;
                             if (w > maxW) {
                                 h = Math.round((h * maxW) / w);
@@ -648,7 +672,7 @@
                             canvas.width = w;
                             canvas.height = h;
                             canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                            resolve(canvas.toDataURL("image/jpeg", 0.80));
+                            resolve(canvas.toDataURL("image/jpeg", 0.72));
                         };
                         img.onerror = () => resolve(raw);
                         img.src = raw;
@@ -710,7 +734,10 @@
             const target = readyCards.find(c => c.id === id);
             if (target && mqttClient && mqttClient.connected) {
                 const mob = normalizeMobile(target.mobile);
-                mqttClient.publish(`${TOPIC_CARDS_BASE}/${mob}/${target.id}`, "", { qos: 1, retain: true });
+                const totalChunks = Math.max(1, Math.ceil((target.dataUrl || "").length / CLOUD_CHUNK_SIZE));
+                for (let c = 0; c < totalChunks; c++) {
+                    mqttClient.publish(`${TOPIC_CARDS_BASE}/${mob}/${target.id}/part_${c}`, "", { qos: 1, retain: true });
+                }
             }
             readyCards = readyCards.filter(c => c.id !== id);
             localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
@@ -730,7 +757,8 @@
             try {
                 mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
                     clientId: "narur_ayu_" + Math.random().toString(36).substring(2, 8),
-                    clean: true
+                    clean: true,
+                    reconnectPeriod: 3000
                 });
                 mqttClient.on("connect", () => {
                     if (badge) {
@@ -753,15 +781,46 @@
                             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                             renderAdminTables();
                             showToast(`🔔 নতুন ₹১০ এনকোয়ারি: ${data.name} (${data.mobile})`, "success");
-                        } else if (topic.startsWith(TOPIC_CARDS_BASE) && data.id && !readyCards.some(c => c.id === data.id)) {
-                            readyCards.unshift(data);
-                            try {
-                                localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-                            } catch (e) {}
-                            renderAdminTables();
-                            const curSearch = normalizeMobile(document.getElementById("search-mobile-input").value.trim());
-                            if (curSearch && curSearch === normalizeMobile(data.mobile)) {
-                                searchCustomerCard();
+                        } else if (topic.startsWith(TOPIC_CARDS_BASE) && data.cardId) {
+                            if (readyCards.some(c => c.id === data.cardId)) return;
+
+                            if (!incomingCardChunks[data.cardId]) {
+                                incomingCardChunks[data.cardId] = {
+                                    meta: data,
+                                    parts: new Array(data.totalChunks),
+                                    count: 0
+                                };
+                            }
+                            const entry = incomingCardChunks[data.cardId];
+                            if (!entry.parts[data.chunkIndex]) {
+                                entry.parts[data.chunkIndex] = data.chunkData;
+                                entry.count++;
+                            }
+
+                            if (entry.count === entry.meta.totalChunks) {
+                                const assembledUrl = entry.parts.join("");
+                                delete incomingCardChunks[data.cardId];
+
+                                const fullCard = {
+                                    id: entry.meta.cardId,
+                                    mobile: entry.meta.mobile,
+                                    name: entry.meta.name,
+                                    fileName: entry.meta.fileName,
+                                    fileType: entry.meta.fileType,
+                                    uploadedAt: entry.meta.uploadedAt,
+                                    dataUrl: assembledUrl
+                                };
+
+                                readyCards.unshift(fullCard);
+                                try {
+                                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                                } catch (e) {}
+                                renderAdminTables();
+
+                                const curSearch = normalizeMobile(document.getElementById("search-mobile-input").value.trim());
+                                if (curSearch && curSearch === normalizeMobile(fullCard.mobile)) {
+                                    searchCustomerCard();
+                                }
                             }
                         }
                     } catch (e) {}
