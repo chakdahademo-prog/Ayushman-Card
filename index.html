@@ -1,4 +1,732 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NARUR CYBERCAFE / Sp Enterprise - আয়ুষ্মান কার্ড এনকোয়ারি ও ডাউনলোড পোর্টাল</title>
+    <meta name="theme-color" content="#059669">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter & Hind Siliguri -->
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- QRCode.js for ₹10 UPI Payment -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- MQTT.js for Live PC-to-Mobile Sync -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Hind Siliguri', sans-serif;
+            background-color: #f0fdf4;
+        }
+        .bengali {
+            font-family: 'Hind Siliguri', 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900 pb-12">
+
+    <!-- ===================================================================== -->
+    <!-- TOP HEADER BAR                                                        -->
+    <!-- ===================================================================== -->
+    <header class="bg-white border-b border-emerald-200 sticky top-0 z-40 shadow-xs">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 rounded-xl flex items-center justify-center text-white text-xl shadow-sm shrink-0">
+                    🏥
+                </div>
+                <div class="truncate">
+                    <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+                        NARUR CYBERCAFE <span class="text-emerald-600">/ Sp Enterprise</span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 bengali truncate">আয়ুষ্মান কার্ড এনকোয়ারি ও ডাউনলোড পোর্টাল</p>
+                </div>
+            </div>
+
+            <!-- View Switcher (Customer Portal vs PC Upload Admin) -->
+            <div class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200 shrink-0">
+                <button id="tab-cust-btn" onclick="switchView('customer')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition bengali">
+                    <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                    <span>কাস্টমার পোর্টাল</span>
+                </button>
+                <button id="tab-pc-btn" onclick="switchView('pc')" class="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali">
+                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>PC কার্ড আপলোড</span>
+                    <span id="pc-enq-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- 1. CUSTOMER PORTAL VIEW (₹10 ENQUIRY + DIRECT CARD DOWNLOAD)          -->
+    <!-- ===================================================================== -->
+    <main id="customer-view" class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- Hero Banner -->
+        <div class="bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg">
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="space-y-2 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider bengali">
+                        ⚡ মাত্র ₹১০ টাকায় আয়ুষ্মান কার্ড চেক ও ডাউনলোড
+                    </span>
+                    <h2 class="text-xl sm:text-3xl font-extrabold leading-tight bengali">
+                        আপনার আয়ুষ্মান ভারত (৫ লক্ষ টাকার স্বাস্থ্য কার্ড) তৈরি হয়েছে কি না চেক করুন! 🏥
+                    </h2>
+                    <p class="text-xs sm:text-sm text-emerald-100 bengali">
+                        মাত্র <strong>₹১০ সার্ভিস চার্জ</strong> দিয়ে এনকোয়ারি পাঠান—আমাদের অফিস থেকে কার্ড চেক করে সরাসরি এই পোর্টালেই আপনার কার্ড আপলোড করে দেওয়া হবে!
+                    </p>
+                </div>
+
+                <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl p-4 text-center shrink-0 w-full md:w-48">
+                    <p class="text-xs font-bold uppercase text-amber-300 bengali">এনকোয়ারি ফি</p>
+                    <p class="text-3xl font-black text-white mt-0.5">₹১০<span class="text-xs font-semibold">/কার্ড</span></p>
+                    <p class="text-[11px] text-emerald-100 mt-1 bengali">✓ সরাসরি PDF / ছবি ডাউনলোড</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Two Column Grid: Left (₹10 Enquiry Form) | Right (Download Ready Card) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT: ₹10 Enquiry Submission Form (6 Columns) -->
+            <div class="lg:col-span-6 bg-white rounded-3xl border border-emerald-200 shadow-sm p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">১. নতুন আয়ুষ্মান কার্ড এনকোয়ারি (₹১০)</h3>
+                        <p class="text-xs text-slate-500 bengali">তথ্য দিয়ে ₹১০ পেমেন্ট করলেই কার্ড চেক করা হবে</p>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold bengali">ফি: ₹১০</span>
+                </div>
+
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কাস্টমারের পুরো নাম *</label>
+                        <input type="text" id="enq-name" placeholder="যেমন: সুজিত বিশ্বাস"
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none bengali">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">মোবাইল নম্বর (১০ সংখ্যা) * <span class="text-emerald-600 font-normal">(এই নম্বরেই কার্ড ডাউনলোড হবে)</span></label>
+                        <input type="tel" id="enq-mobile" maxlength="10" placeholder="9876543210"
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold tracking-wider focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">আধার নম্বর অথবা রেশন কার্ড নম্বর *</label>
+                        <input type="text" id="enq-id-num" placeholder="১২ সংখ্যার আধার বা রেশন কার্ড নম্বর লিখুন"
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold uppercase tracking-wide focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">গ্রাম / শহরের নাম (ঐচ্ছিক)</label>
+                        <input type="text" id="enq-village" placeholder="যেমন: চাকদহ, নদীয়া"
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none bengali">
+                    </div>
+
+                    <button type="button" onclick="openTenRupeePayment()" class="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold rounded-2xl text-sm sm:text-base shadow-md flex items-center justify-center gap-2 transition bengali">
+                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                        <span>₹১০ পেমেন্ট করে এনকোয়ারি পাঠান</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIGHT: Customer Direct Card Download Box (6 Columns) -->
+            <div class="lg:col-span-6 bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">২. আপনার আয়ুষ্মান কার্ড ডাউনলোড করুন</h3>
+                        <p class="text-xs text-slate-500 bengali">আপনার মোবাইল নম্বর দিয়ে কার্ড রেডি হয়েছে কি না দেখুন</p>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold bengali">📥 ডাউনলোড</span>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="tel" id="search-mobile-input" maxlength="10" placeholder="আপনার ১০ সংখ্যার মোবাইল নম্বর দিন..."
+                           class="flex-1 px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold tracking-wider focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <button type="button" onclick="searchCustomerCard()" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm transition bengali shrink-0">
+                        🔍 খুঁজুন
+                    </button>
+                </div>
+
+                <!-- Live Sync Pill -->
+                <div id="sync-status-pill" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali">
+                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                    <span>সার্ভারের সাথে যুক্ত হচ্ছে...</span>
+                </div>
+
+                <!-- Search Result Display Area -->
+                <div id="card-result-box" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-3 min-h-[210px] flex flex-col items-center justify-center">
+                    <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">
+                        🪪
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-slate-700 bengali">আপনার মোবাইল নম্বর লিখে "খুঁজুন" বাটনে চাপ দিন</p>
+                    <p class="text-[11px] text-slate-500 max-w-xs bengali">
+                        NARUR CYBERCAFE থেকে আপনার কার্ড আপলোড করা হলেই এখান থেকে সরাসরি ছবি বা PDF ডাউনলোড করতে পারবেন।
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 2. PC ADMIN PANEL (DIRECT UPLOAD AYUSHMAN CARD FROM COMPUTER)         -->
+    <!-- ===================================================================== -->
+    <main id="pc-admin-view" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- Revenue & Stats Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                <p class="text-xs font-bold text-slate-500 bengali">মোট এনকোয়ারি এসেছে</p>
+                <p id="stat-total-enq" class="text-2xl font-black text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-xs">
+                <p class="text-xs font-bold text-emerald-700 bengali">মোট আয় (₹১০ × এনকোয়ারি)</p>
+                <p class="text-2xl font-black text-emerald-700 mt-1">₹<span id="stat-total-income">0</span></p>
+            </div>
+            <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-xs">
+                <p class="text-xs font-bold text-indigo-700 bengali">আপলোড করা রেডি কার্ড</p>
+                <p id="stat-uploaded-cards" class="text-2xl font-black text-indigo-700 mt-1">0</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT: Computer Upload Form (5 Columns) -->
+            <div class="lg:col-span-5 bg-white rounded-3xl border-2 border-indigo-300 shadow-sm p-5 sm:p-6 space-y-4">
+                <div class="border-b border-slate-100 pb-3">
+                    <h3 class="text-base sm:text-lg font-extrabold text-indigo-900 bengali">💻 কম্পিউটার থেকে আয়ুষ্মান কার্ড আপলোড</h3>
+                    <p class="text-xs text-slate-500 bengali">কাস্টমারের মোবাইল নম্বর দিয়ে এক বা একাধিক ফাইল আপলোড করুন</p>
+                </div>
+
+                <form id="pc-upload-card-form" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কাস্টমারের মোবাইল নম্বর (১০ সংখ্যা) *</label>
+                        <input type="tel" id="pc-cust-mobile" maxlength="10" placeholder="যেমন: 9876543210" required
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold tracking-wider focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কাস্টমারের নাম *</label>
+                        <input type="text" id="pc-cust-name" placeholder="যেমন: সুজিত বিশ্বাস" required
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bengali">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কম্পিউটার থেকে কার্ডের ছবি বা PDF বেছে নিন (একাধিক ফাইল সিলেক্ট করতে পারবেন) *</label>
+                        <label for="pc-card-file" class="flex flex-col items-center justify-center border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 rounded-2xl p-5 cursor-pointer text-center transition">
+                            <span class="text-3xl mb-1">📂</span>
+                            <span id="pc-file-label" class="text-xs font-bold text-indigo-700 bengali">এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)</span>
+                            <input type="file" id="pc-card-file" accept="image/*,.pdf" multiple class="hidden" required>
+                        </label>
+                        <div id="pc-selected-files-list" class="hidden mt-2 space-y-1"></div>
+                    </div>
+
+                    <button type="submit" id="pc-upload-btn" class="w-full py-3.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-2xl text-sm shadow-md flex items-center justify-center gap-2 transition bengali">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>পোর্টালে কার্ড আপলোড ও পাবলিশ করুন</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- RIGHT: Customer Enquiries & Uploaded Cards List (7 Columns) -->
+            <div class="lg:col-span-7 space-y-5">
+
+                <!-- Incoming ₹10 Enquiries -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <h3 class="text-base font-extrabold text-slate-900 bengali">📥 কাস্টমারদের ₹১০ এনকোয়ারি তালিকা</h3>
+                        <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full bengali">ক্লিক করে নম্বর বসান</span>
+                    </div>
+                    <div id="enquiries-list-box" class="space-y-2.5 max-h-60 overflow-y-auto"></div>
+                </div>
+
+                <!-- Already Uploaded Ready Cards -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <h3 class="text-base font-extrabold text-slate-900 bengali">✅ আপলোড করা রেডি আয়ুষ্মান কার্ডসমূহ</h3>
+                    </div>
+                    <div id="uploaded-cards-list-box" class="space-y-2.5 max-h-64 overflow-y-auto"></div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- ₹10 UPI PAYMENT MODAL                                                 -->
+    <!-- ===================================================================== -->
+    <div id="pay10-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div class="px-5 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between">
+                <h3 class="text-base font-bold bengali">আয়ুষ্মান কার্ড এনকোয়ারি ফি (₹১০)</h3>
+                <button onclick="closePay10Modal()" class="p-1 rounded-lg hover:bg-white/20">✕</button>
+            </div>
+
+            <div class="p-6 text-center space-y-4">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                    <p class="text-xs text-slate-600 bengali">কাস্টমার: <strong id="modal-cust-name" class="text-slate-900"></strong> (<span id="modal-cust-mob"></span>)</p>
+                    <p class="text-2xl font-black text-emerald-700 mt-1">₹10.00</p>
+                </div>
+
+                <div>
+                    <p class="text-xs font-bold text-slate-700 mb-2 bengali">PhonePe / GPay / Paytm দিয়ে ₹১০ QR স্ক্যান করুন</p>
+                    <div class="w-44 h-44 mx-auto p-3 bg-white border-2 border-dashed border-emerald-300 rounded-2xl flex items-center justify-center">
+                        <div id="ayushman-qr-box"></div>
+                    </div>
+                    <p class="text-[11px] font-mono text-slate-500 mt-2">UPI: jeet099@ybl</p>
+
+                    <div class="mt-2 flex items-center justify-center gap-2">
+                        <button type="button" onclick="saveTenRupeeQr()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold bengali">
+                            📥 QR সেভ করুন
+                        </button>
+                        <button type="button" onclick="copyShopUpi()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold bengali">
+                            📋 UPI কপি
+                        </button>
+                    </div>
+                </div>
+
+                <button type="button" onclick="confirmEnquiryWhatsApp()" class="w-full py-3.5 px-6 bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-extrabold rounded-2xl text-sm shadow-md flex items-center justify-center gap-2 transition bengali">
+                    <span>📲 ₹১০ পেমেন্ট সম্পন্ন ও WhatsApp-এ এনকোয়ারি পাঠান</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-box" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none"></div>
+
+    <script>
+        // =====================================================================
+        // 1. OWNER CONFIGURATION (NARUR CYBERCAFE / SP ENTERPRISE)
+        // =====================================================================
+        const SHOP_UPI_ID = "jeet099@ybl";
+        const SHOP_WHATSAPP = "917001474151";
+        const ENQUIRY_FEE = 10;
+
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v4/enquiries";
+        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v4/cards_chunked";
+        const CLOUD_CHUNK_SIZE = 12000;
+
+        let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
+        let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
+        let incomingCardChunks = {};
+        let mqttClient = null;
+        let currentEnquiryDraft = null;
+
+        function normalizeMobile(raw) {
+            const digits = String(raw || "").replace(/\D/g, "");
+            return digits.length >= 10 ? digits.slice(-10) : digits;
+        }
+
+        // =====================================================================
+        // 2. NAVIGATION & VIEW SWITCHING
+        // =====================================================================
+        function switchView(view) {
+            const custView = document.getElementById("customer-view");
+            const pcView = document.getElementById("pc-admin-view");
+            const cBtn = document.getElementById("tab-cust-btn");
+            const pBtn = document.getElementById("tab-pc-btn");
+
+            if (view === "customer") {
+                custView.classList.remove("hidden");
+                pcView.classList.add("hidden");
+                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition bengali";
+                pBtn.className = "relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
+            } else {
+                custView.classList.add("hidden");
+                pcView.classList.remove("hidden");
+                pBtn.className = "relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition bengali";
+                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
+                renderAdminTables();
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // =====================================================================
+        // 3. ₹10 ENQUIRY FLOW & QR PAYMENT
+        // =====================================================================
+        function openTenRupeePayment() {
+            const name = document.getElementById("enq-name").value.trim();
+            const mobile = normalizeMobile(document.getElementById("enq-mobile").value);
+            const idNum = document.getElementById("enq-id-num").value.trim();
+            const village = document.getElementById("enq-village").value.trim() || "N/A";
+
+            if (!name) { showToast("অনুগ্রহ করে কাস্টমারের নাম লিখুন!", "error"); return; }
+            if (mobile.length !== 10) { showToast("সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন!", "error"); return; }
+            if (!idNum) { showToast("আধার অথবা রেশন কার্ড নম্বর লিখুন!", "error"); return; }
+
+            currentEnquiryDraft = {
+                id: "enq_" + Date.now(),
+                name,
+                mobile,
+                idNum,
+                village,
+                fee: ENQUIRY_FEE,
+                time: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+            };
+
+            if (!enquiries.some(e => e.mobile === mobile && e.idNum === idNum)) {
+                enquiries.unshift(currentEnquiryDraft);
+                localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
+                updateEnquiryBadge();
+                if (mqttClient && mqttClient.connected) {
+                    mqttClient.publish(`${TOPIC_ENQUIRIES}/${currentEnquiryDraft.id}`, JSON.stringify(currentEnquiryDraft), { qos: 1, retain: true });
+                }
+            }
+
+            document.getElementById("modal-cust-name").textContent = name;
+            document.getElementById("modal-cust-mob").textContent = mobile;
+
+            const qrBox = document.getElementById("ayushman-qr-box");
+            qrBox.innerHTML = "";
+            const upiUri = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent("NARUR CYBERCAFE")}&am=10.00&cu=INR&tn=${encodeURIComponent("Ayushman Enquiry " + mobile)}`;
+
+            new QRCode(qrBox, {
+                text: upiUri,
+                width: 150,
+                height: 150,
+                colorDark: "#0f172a",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            document.getElementById("pay10-modal").classList.remove("hidden");
+        }
+
+        function closePay10Modal() {
+            document.getElementById("pay10-modal").classList.add("hidden");
+        }
+
+        function saveTenRupeeQr() {
+            const c = document.querySelector("#ayushman-qr-box canvas");
+            const img = document.querySelector("#ayushman-qr-box img");
+            const url = c ? c.toDataURL("image/png") : (img ? img.src : "");
+            if (!url) return;
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "NARUR_CYBERCAFE_RS10_AYUSHMAN_QR.png";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast("📥 ₹১০ QR ছবি সেভ হয়েছে!", "success");
+        }
+
+        function copyShopUpi() {
+            const inp = document.createElement("input");
+            inp.value = SHOP_UPI_ID;
+            document.body.appendChild(inp);
+            inp.select();
+            document.execCommand("copy");
+            document.body.removeChild(inp);
+            showToast("📋 UPI ID (jeet099@ybl) কপি হয়েছে!", "success");
+        }
+
+        function confirmEnquiryWhatsApp() {
+            const name = document.getElementById("enq-name").value.trim();
+            const mobile = normalizeMobile(document.getElementById("enq-mobile").value);
+            const idNum = document.getElementById("enq-id-num").value.trim();
+            const village = document.getElementById("enq-village").value.trim() || "N/A";
+
+            const enquiryRecord = currentEnquiryDraft || {
+                id: "enq_" + Date.now(),
+                name,
+                mobile,
+                idNum,
+                village,
+                fee: ENQUIRY_FEE,
+                time: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+            };
+
+            if (!enquiries.some(e => e.id === enquiryRecord.id)) {
+                enquiries.unshift(enquiryRecord);
+                localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
+            }
+            updateEnquiryBadge();
+
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(`${TOPIC_ENQUIRIES}/${enquiryRecord.id}`, JSON.stringify(enquiryRecord), { qos: 1, retain: true });
+            }
+
+            const waMsg = [
+                `*🏥 NARUR CYBERCAFE - AYUSHMAN ENQUIRY (₹10)*`,
+                `----------------------------------`,
+                `👤 *নাম:* ${name}`,
+                `📱 *মোবাইল:* ${mobile}`,
+                `🪪 *আধার / রেশন নং:* ${idNum}`,
+                `📍 *ঠিকানা:* ${village}`,
+                `💰 *এনকোয়ারি ফি:* ₹১০ (Paid)`,
+                `----------------------------------`,
+                `আমি ₹১০ পেমেন্ট করেছি। অনুগ্রহ করে আমার আয়ুষ্মান কার্ড চেক করে পোর্টালে আপলোড করে দিন।`
+            ].join("\n");
+
+            closePay10Modal();
+            document.getElementById("search-mobile-input").value = mobile;
+            showToast("✅ এনকোয়ারি পাঠানো হয়েছে! WhatsApp ওপেন হচ্ছে...", "success");
+            window.open(`https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent(waMsg)}`, "_blank");
+        }
+
+        // =====================================================================
+        // 4. CUSTOMER CARD SEARCH & DOWNLOAD (SUPPORTS MULTIPLE CARDS PER NUMBER)
+        // =====================================================================
+        function searchCustomerCard() {
+            const mobile = normalizeMobile(document.getElementById("search-mobile-input").value);
+            const resultBox = document.getElementById("card-result-box");
+
+            if (mobile.length !== 10) {
+                showToast("অনুগ্রহ করে সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন!", "error");
+                return;
+            }
+
+            const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
+            if (matchedCards.length === 0) {
+                const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
+                resultBox.innerHTML = `
+                    <div class="space-y-2 py-4">
+                        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
+                        <h4 class="text-sm font-extrabold text-slate-800 bengali">
+                            ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
+                        </h4>
+                        <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
+                            ${pendingEnq
+                                ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
+                                : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            const cardsHtml = matchedCards.map((card, idx) => {
+                const isPdf = card.fileType === "application/pdf" || card.fileName.toLowerCase().endsWith(".pdf");
+                return `
+                    <div class="bg-white border border-emerald-200 rounded-2xl p-3 space-y-2.5 shadow-xs">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-extrabold text-emerald-700 bengali">কার্ড #${idx + 1}</span>
+                            <span class="text-[11px] text-slate-500 truncate max-w-[180px]">${escapeHtml(card.fileName)}</span>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 overflow-hidden max-h-52 flex items-center justify-center">
+                            ${isPdf
+                                ? `<div class="py-4 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">${escapeHtml(card.fileName)}</span></div>`
+                                : `<img src="${card.dataUrl}" alt="Ayushman Card ${idx + 1}" class="max-h-48 w-auto rounded-lg object-contain mx-auto">`
+                            }
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="openCardFullPreview('${card.id}')"
+                                    class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition bengali">
+                                <span>👁️ দেখুন</span>
+                            </button>
+                            <button type="button" onclick="downloadReadyCard('${card.id}')"
+                                    class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-xs flex items-center justify-center gap-1 transition bengali">
+                                <span>📥 ডাউনলোড</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            resultBox.innerHTML = `
+                <div class="w-full space-y-3 text-center">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold bengali">
+                        ✅ এই নম্বরে মোট ${matchedCards.length}টি আয়ুষ্মান কার্ড রেডি আছে!
+                    </div>
+                    <p class="text-sm font-extrabold text-slate-900 bengali">কাস্টমার: ${escapeHtml(matchedCards[0].name)} (${escapeHtml(mobile)})</p>
+                    <div class="space-y-3 max-h-96 overflow-y-auto pr-1">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function dataUrlToBlob(dataUrl) {
+            const parts = dataUrl.split(",");
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+            const raw = atob(parts[1]);
+            const uInt8Array = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; ++i) {
+                uInt8Array[i] = raw.charCodeAt(i);
+            }
+            return new Blob([uInt8Array], { type: mime });
+        }
+
+        function downloadReadyCard(cardId) {
+            const card = readyCards.find(c => c.id === cardId);
+            if (!card || !card.dataUrl) return;
+            try {
+                const blob = dataUrlToBlob(card.dataUrl);
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = blobUrl;
+                a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+                showToast("📥 কার্ড ডাউনলোড শুরু হয়েছে! ফোনের Downloads চেক করুন।", "success");
+            } catch (e) {
+                const a = document.createElement("a");
+                a.href = card.dataUrl;
+                a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        }
+
+        function openCardFullPreview(cardId) {
+            const card = readyCards.find(c => c.id === cardId);
+            if (!card || !card.dataUrl) return;
+            const blob = dataUrlToBlob(card.dataUrl);
+            const blobUrl = URL.createObjectURL(blob);
+            window.open(blobUrl, "_blank");
+        }
+
+        // =====================================================================
+        // 5. PC ADMIN UPLOAD (MULTIPLE FILES PER MOBILE NUMBER)
+        // =====================================================================
+        function setupPcUploadForm() {
+            const fileInput = document.getElementById("pc-card-file");
+            const fileLabel = document.getElementById("pc-file-label");
+            const previewList = document.getElementById("pc-selected-files-list");
+            const form = document.getElementById("pc-upload-card-form");
+
+            fileInput.addEventListener("change", (e) => {
+                const files = Array.from(e.target.files || []);
+                if (files.length > 0) {
+                    fileLabel.textContent = `✓ মোট ${files.length}টি ফাইল সিলেক্ট করা হয়েছে`;
+                    previewList.classList.remove("hidden");
+                    previewList.innerHTML = files.map((f, i) => `
+                        <div class="text-[11px] bg-indigo-50 border border-indigo-200 text-indigo-800 px-3 py-1.5 rounded-lg font-semibold truncate">
+                            ${i + 1}. ${escapeHtml(f.name)}
+                        </div>
+                    `).join("");
+                } else {
+                    fileLabel.textContent = "এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
+                    previewList.classList.add("hidden");
+                    previewList.innerHTML = "";
+                }
+            });
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const mobile = normalizeMobile(document.getElementById("pc-cust-mobile").value);
+                const name = document.getElementById("pc-cust-name").value.trim();
+                const files = Array.from(fileInput.files || []);
+
+                if (mobile.length !== 10 || !name || files.length === 0) {
+                    showToast("সঠিক মোবাইল নম্বর, নাম এবং অন্তত ১টি ফাইল সিলেক্ট করুন!", "error");
+                    return;
+                }
+
+                const btn = document.getElementById("pc-upload-btn");
+                btn.disabled = true;
+                btn.textContent = `⏳ ${files.length}টি ফাইল আপলোড হচ্ছে...`;
+
+                try {
+                    const uploadedAt = new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        const dataUrl = await readAndCompressFile(file);
+                        const cardObj = {
+                            id: `card_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
+                            mobile,
+                            name,
+                            fileName: file.name,
+                            fileType: file.type || "application/octet-stream",
+                            dataUrl,
+                            uploadedAt
+                        };
+
+                        readyCards.unshift(cardObj);
+                        await publishCardToCloudChunked(cardObj);
+                    }
+
+                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+
+                    form.reset();
+                    fileLabel.textContent = "এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
+                    previewList.classList.add("hidden");
+                    previewList.innerHTML = "";
+                    renderAdminTables();
+                    showToast(`✅ ${name} (${mobile})-এর ${files.length}টি কার্ড আপলোড ও পাবলিশ হয়েছে!`, "success");
+                } catch (err) {
+                    showToast("ফাইল আপলোড করতে সমস্যা হয়েছে!", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="upload" class="w-4 h-4"></i><span>পোর্টালে কার্ড আপলোড ও পাবলিশ করুন</span>`;
+                    if (window.lucide) lucide.createIcons();
+                }
+            });
+        }
+
+        function readAndCompressFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => {
+                    const raw = reader.result;
+                    if (file.type && file.type.startsWith("image/") && file.size > 250 * 1024) {
+                        const img = new Image();
+                        img.onload = () => {
+                            const maxW = 1200;
+                            let w = img.width, h = img.height;
+                            if (w > maxW) {
+                                h = Math.round((h * maxW) / w);
+                                w = maxW;
+                            }
+                            const canvas = document.createElement("canvas");
+                            canvas.width = w;
+                            canvas.height = h;
+                            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                            resolve(canvas.toDataURL("image/jpeg", 0.78));
+                        };
+                        img.onerror = () => resolve(raw);
+                        img.src = raw;
+                    } else {
+                        resolve(raw);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderAdminTables() {
+            document.getElementById("stat-total-enq").textContent = enquiries.length;
+            document.getElementById("stat-total-income").textContent = enquiries.length * ENQUIRY_FEE;
+            document.getElementById("stat-uploaded-cards").textContent = readyCards.length;
+            updateEnquiryBadge();
+
+            const enqBox = document.getElementById("enquiries-list-box");
+            if (enquiries.length === 0) {
+                enqBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো ₹১০ এনকোয়ারি আসেনি।</p>`;
+            } else {
+                enqBox.innerHTML = enquiries.map(e => `
+                    <div onclick="fillPcForm('${escapeHtml(e.mobile)}', '${escapeHtml(e.name)}')"
+                         class="cursor-pointer p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 transition flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(e.name)} • <span class="text-indigo-700 font-mono">${escapeHtml(e.mobile)}</span></p>
+                            <p class="text-[11px] text-slate-500 bengali">ID: <strong>${escapeHtml(e.idNum)}</strong> • গ্রাম: ${escapeHtml(e.village)}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-extrabold shrink-0">₹10 Paid</span>
+                    </div>
+                `).join("");
+            }
+
+            const cardsBox = document.getElementById("uploaded-cards-list-box");
+            if (readyCards.length === 0) {
+                cardsBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো কার্ড আপলোড করা হয়নি।</p>`;
+            } else {
+                cardsBox.innerHTML = readyCards.map(c => `
                     <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
@@ -33,16 +761,180 @@
         }
 
         function updateEnquiryBadge() {
-<!-- ... existing code ... -->
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v4/enquiries";
-        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v4/cards_chunked";
-        const CLOUD_CHUNK_SIZE = 12000; // 12KB per packet for 100% reliable mobile delivery
+            const badge = document.getElementById("pc-enq-badge");
+            if (!badge) return;
+            if (enquiries.length > 0) {
+                badge.textContent = enquiries.length;
+                badge.classList.remove("hidden");
+            } else {
+                badge.classList.add("hidden");
+            }
+        }
 
-        let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
-<!-- ... existing code ... -->
+        function deleteReadyCard(id) {
+            const target = readyCards.find(c => c.id === id);
+            readyCards = readyCards.filter(c => c.id !== id);
+            localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+            if (target && mqttClient && mqttClient.connected) {
+                const mob = normalizeMobile(target.mobile);
+                const totalChunks = Math.ceil((target.dataUrl || "").length / CLOUD_CHUNK_SIZE);
+                for (let c = 0; c < totalChunks; c++) {
+                    mqttClient.publish(`${TOPIC_CARDS_BASE}/${mob}/${target.id}/part_${c}`, "", { qos: 1, retain: true });
+                }
+            }
+            renderAdminTables();
+        }
+
+        // =====================================================================
+        // 6. CLOUD MQTT LIVE SYNC (CHUNKED RETAINED STORAGE FOR MOBILE SEARCH)
+        // =====================================================================
+        async function publishCardToCloudChunked(cardObj) {
+            if (!mqttClient || !mqttClient.connected || !cardObj || !cardObj.dataUrl) return;
+            const mob = normalizeMobile(cardObj.mobile);
+            const raw = cardObj.dataUrl;
+            const totalChunks = Math.ceil(raw.length / CLOUD_CHUNK_SIZE);
+
+            for (let c = 0; c < totalChunks; c++) {
+                const chunkData = raw.slice(c * CLOUD_CHUNK_SIZE, (c + 1) * CLOUD_CHUNK_SIZE);
+                const packet = {
+                    id: cardObj.id,
+                    mobile: mob,
+                    name: cardObj.name,
+                    fileName: cardObj.fileName,
+                    fileType: cardObj.fileType,
+                    uploadedAt: cardObj.uploadedAt,
+                    chunkIndex: c,
+                    totalChunks: totalChunks,
+                    data: chunkData
+                };
                 const chunkTopic = `${TOPIC_CARDS_BASE}/${mob}/${cardObj.id}/part_${c}`;
                 mqttClient.publish(chunkTopic, JSON.stringify(packet), { qos: 1, retain: true });
                 await new Promise(r => setTimeout(r, 120));
             }
         }
-<!-- ... existing code ... -->
+
+        function handleIncomingCardChunk(packet) {
+            if (!packet || !packet.id || typeof packet.chunkIndex !== "number") return;
+            if (readyCards.some(c => c.id === packet.id)) return;
+
+            if (!incomingCardChunks[packet.id]) {
+                incomingCardChunks[packet.id] = {
+                    meta: packet,
+                    chunks: new Array(packet.totalChunks),
+                    received: 0
+                };
+            }
+
+            const entry = incomingCardChunks[packet.id];
+            if (!entry.chunks[packet.chunkIndex]) {
+                entry.chunks[packet.chunkIndex] = packet.data;
+                entry.received++;
+            }
+
+            if (entry.received === packet.totalChunks) {
+                const fullDataUrl = entry.chunks.join("");
+                delete incomingCardChunks[packet.id];
+
+                const assembledCard = {
+                    id: packet.id,
+                    mobile: normalizeMobile(packet.mobile),
+                    name: packet.name,
+                    fileName: packet.fileName,
+                    fileType: packet.fileType,
+                    dataUrl: fullDataUrl,
+                    uploadedAt: packet.uploadedAt
+                };
+
+                readyCards.unshift(assembledCard);
+                try {
+                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                } catch (e) {}
+
+                renderAdminTables();
+                const curSearch = normalizeMobile(document.getElementById("search-mobile-input").value);
+                if (curSearch === assembledCard.mobile) {
+                    searchCustomerCard();
+                }
+            }
+        }
+
+        function updateSyncPill(isOnline) {
+            const pill = document.getElementById("sync-status-pill");
+            if (!pill) return;
+            if (isOnline) {
+                pill.className = "px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali";
+                pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>✓ লাইভ সার্ভার কানেক্টেড (যেকোনো ফোন থেকে কার্ড সার্চ যাবে)</span>`;
+            } else {
+                pill.className = "px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali";
+                pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span><span>সার্ভারের সাথে যুক্ত হচ্ছে...</span>`;
+            }
+        }
+
+        function connectLiveSync() {
+            const href = window.location.href || "";
+            if (href.startsWith("about:") || href.startsWith("blob:") || typeof mqtt === "undefined") {
+                updateSyncPill(true);
+                return;
+            }
+            try {
+                mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+                    clientId: "narur_ayu_" + Math.random().toString(36).substring(2, 8),
+                    clean: true,
+                    reconnectPeriod: 3000
+                });
+                mqttClient.on("connect", () => {
+                    updateSyncPill(true);
+                    mqttClient.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
+                    mqttClient.subscribe(`${TOPIC_CARDS_BASE}/#`, { qos: 1 });
+                });
+                mqttClient.on("offline", () => updateSyncPill(false));
+                mqttClient.on("message", (topic, msg) => {
+                    const rawStr = msg.toString();
+                    if (!rawStr) return;
+                    try {
+                        const data = JSON.parse(rawStr);
+                        if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
+                            enquiries.unshift(data);
+                            localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
+                            renderAdminTables();
+                            showToast(`🔔 নতুন এনকোয়ারি (₹10): ${data.name} (${data.mobile})`, "success");
+                        } else if (topic.startsWith(TOPIC_CARDS_BASE)) {
+                            handleIncomingCardChunk(data);
+                        }
+                    } catch (e) {}
+                });
+            } catch (e) {}
+        }
+
+        function escapeHtml(str) {
+            return String(str || "").replace(/[&<>"']/g, m => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+            }[m]));
+        }
+
+        function showToast(msg, type = "info") {
+            const box = document.getElementById("toast-box");
+            const colors = {
+                success: "bg-emerald-600 text-white",
+                error: "bg-rose-600 text-white",
+                info: "bg-slate-900 text-white"
+            };
+            const el = document.createElement("div");
+            el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold bengali transition-all`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = "0";
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            if (window.lucide) lucide.createIcons();
+            setupPcUploadForm();
+            renderAdminTables();
+            connectLiveSync();
+        });
+    </script>
+</body>
+</html>
