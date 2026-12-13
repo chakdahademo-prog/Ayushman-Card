@@ -157,6 +157,11 @@
                     </button>
                 </div>
 
+                <!-- Live Sync Status Indicator -->
+                <div id="cloud-sync-badge" class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 bengali">
+                    <span>⏳ সার্ভারের সাথে যুক্ত হচ্ছে...</span>
+                </div>
+
                 <!-- Search Result Area -->
                 <div id="card-result-box" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-3 min-h-[250px] flex flex-col items-center justify-center">
                     <div class="w-14 h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">
@@ -305,34 +310,18 @@
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v1/enquiries";
-        const TOPIC_CARDS = "narur_cybercafe/ayushman/v1/ready_cards";
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v2/enquiries";
+        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v2/cards_by_mobile";
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
         let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
         let mqttClient = null;
+        let activeSearchMobile = "";
 
-        // =====================================================================
-        // 2. TAB NAVIGATION (CUSTOMER PORTAL vs PC UPLOAD ADMIN)
-        // =====================================================================
-        function switchView(view) {
-            const custView = document.getElementById("customer-view");
-            const pcView = document.getElementById("pc-admin-view");
-            const cBtn = document.getElementById("tab-cust-btn");
-            const pBtn = document.getElementById("tab-pc-btn");
-
-            if (view === "customer") {
-                custView.classList.remove("hidden");
-                pcView.classList.add("hidden");
-                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition bengali";
-                pBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
-            } else {
-                custView.classList.add("hidden");
-                pcView.classList.remove("hidden");
-                pBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition bengali";
-                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
-                renderAdminTables();
-            }
+        function normalizeMobile(num) {
+            const digits = String(num || "").replace(/\D/g, "");
+            return digits.length > 10 ? digits.slice(-10) : digits;
+        }
             if (window.lucide) lucide.createIcons();
         }
 
@@ -450,7 +439,8 @@
         // 4. CUSTOMER CARD SEARCH & DOWNLOAD (SUPPORTS MULTIPLE CARDS PER MOBILE)
         // =====================================================================
         function searchCustomerCard() {
-            const mobile = document.getElementById("search-mobile-input").value.trim();
+            const rawInput = document.getElementById("search-mobile-input").value.trim();
+            const mobile = normalizeMobile(rawInput);
             const resultBox = document.getElementById("card-result-box");
 
             if (!mobile || mobile.length < 10) {
@@ -458,19 +448,26 @@
                 return;
             }
 
-            const foundCards = readyCards.filter(c => c.mobile === mobile);
+            activeSearchMobile = mobile;
+
+            // Subscribe directly to this mobile number's retained cloud topic so customer phones instantly fetch uploaded cards
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.subscribe(`${TOPIC_CARDS_BASE}/${mobile}/#`, { qos: 1 });
+            }
+
+            const foundCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
             if (foundCards.length === 0) {
-                const pendingEnq = enquiries.find(e => e.mobile === mobile);
+                const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
                 resultBox.innerHTML = `
                     <div class="space-y-2 py-4">
                         <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
                         <h4 class="text-sm sm:text-base font-extrabold text-slate-800 bengali">
-                            ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
+                            ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে কার্ড খোঁজা হচ্ছে / এখনও আপলোড হয়নি"}
                         </h4>
                         <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
                             ${pendingEnq
                                 ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
-                                : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
+                                : "কম্পিউটার থেকে কার্ড আপলোড করা হয়ে থাকলে ২ সেকেন্ড অপেক্ষা করুন অথবা বামদিকের ফর্ম থেকে ₹১০ দিয়ে এনকোয়ারি পাঠান।"}
                         </p>
                     </div>
                 `;
@@ -545,7 +542,7 @@
 
             form.addEventListener("submit", async (e) => {
                 e.preventDefault();
-                const mobile = document.getElementById("pc-cust-mobile").value.trim();
+                const mobile = normalizeMobile(document.getElementById("pc-cust-mobile").value.trim());
                 const name = document.getElementById("pc-cust-name").value.trim();
                 const files = Array.from(fileInput.files || []);
 
@@ -582,8 +579,10 @@
 
                         readyCards.unshift(cardObj);
 
+                        // Publish with retain: true on mobile-specific topic so any customer phone can fetch it anytime!
                         if (mqttClient && mqttClient.connected) {
-                            mqttClient.publish(TOPIC_CARDS, JSON.stringify(cardObj), { qos: 1, retain: false });
+                            const perCardTopic = `${TOPIC_CARDS_BASE}/${mobile}/${cardObj.id}`;
+                            mqttClient.publish(perCardTopic, JSON.stringify(cardObj), { qos: 1, retain: true });
                         }
                     }
 
@@ -686,6 +685,11 @@
         }
 
         function deleteReadyCard(id) {
+            const target = readyCards.find(c => c.id === id);
+            if (target && mqttClient && mqttClient.connected) {
+                const mob = normalizeMobile(target.mobile);
+                mqttClient.publish(`${TOPIC_CARDS_BASE}/${mob}/${target.id}`, "", { qos: 1, retain: true });
+            }
             readyCards = readyCards.filter(c => c.id !== id);
             localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
             renderAdminTables();
@@ -695,31 +699,48 @@
         // 6. CLOUD MQTT LIVE SYNC & UTILITIES
         // =====================================================================
         function connectLiveSync() {
+            const badge = document.getElementById("cloud-sync-badge");
             const href = window.location.href || "";
-            if (href.startsWith("about:") || href.startsWith("blob:") || typeof mqtt === "undefined") return;
+            if (href.startsWith("about:") || href.startsWith("blob:") || typeof mqtt === "undefined") {
+                if (badge) badge.innerHTML = `<span>ℹ️ লোকাল প্রিভিউ মোড চালু আছে</span>`;
+                return;
+            }
             try {
                 mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
                     clientId: "narur_ayu_" + Math.random().toString(36).substring(2, 8),
                     clean: true
                 });
                 mqttClient.on("connect", () => {
+                    if (badge) {
+                        badge.className = "flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 bengali";
+                        badge.innerHTML = `<span>✓ লাইভ সার্ভার কানেক্টেড (যেকোনো ফোন থেকে কার্ড সার্চ করা যাবে)</span>`;
+                    }
                     mqttClient.subscribe(TOPIC_ENQUIRIES, { qos: 1 });
-                    mqttClient.subscribe(TOPIC_CARDS, { qos: 1 });
+                    mqttClient.subscribe(`${TOPIC_CARDS_BASE}/#`, { qos: 1 });
+                    if (activeSearchMobile) {
+                        mqttClient.subscribe(`${TOPIC_CARDS_BASE}/${activeSearchMobile}/#`, { qos: 1 });
+                    }
                 });
                 mqttClient.on("message", (topic, msg) => {
+                    const rawStr = msg.toString();
+                    if (!rawStr) return; // Ignore cleared retained messages
                     try {
-                        const data = JSON.parse(msg.toString());
+                        const data = JSON.parse(rawStr);
                         if (topic === TOPIC_ENQUIRIES && data.id && !enquiries.some(e => e.id === data.id)) {
                             enquiries.unshift(data);
                             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                             renderAdminTables();
                             showToast(`🔔 নতুন ₹১০ এনকোয়ারি: ${data.name} (${data.mobile})`, "success");
-                        } else if (topic === TOPIC_CARDS && data.id && !readyCards.some(c => c.id === data.id)) {
+                        } else if (topic.startsWith(TOPIC_CARDS_BASE) && data.id && !readyCards.some(c => c.id === data.id)) {
                             readyCards.unshift(data);
-                            localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                            try {
+                                localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                            } catch (e) {}
                             renderAdminTables();
-                            const curSearch = document.getElementById("search-mobile-input").value.trim();
-                            if (curSearch === data.mobile) searchCustomerCard();
+                            const curSearch = normalizeMobile(document.getElementById("search-mobile-input").value.trim());
+                            if (curSearch && curSearch === normalizeMobile(data.mobile)) {
+                                searchCustomerCard();
+                            }
                         }
                     } catch (e) {}
                 });
