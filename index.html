@@ -322,6 +322,28 @@
             const digits = String(num || "").replace(/\D/g, "");
             return digits.length > 10 ? digits.slice(-10) : digits;
         }
+
+        // =====================================================================
+        // 2. NAVIGATION (CUSTOMER PORTAL vs PC UPLOAD PANEL)
+        // =====================================================================
+        function switchView(view) {
+            const custView = document.getElementById("customer-view");
+            const pcView = document.getElementById("pc-admin-view");
+            const cBtn = document.getElementById("tab-cust-btn");
+            const pBtn = document.getElementById("tab-pc-btn");
+
+            if (view === "customer") {
+                custView.classList.remove("hidden");
+                pcView.classList.add("hidden");
+                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition bengali";
+                pBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
+            } else {
+                custView.classList.add("hidden");
+                pcView.classList.remove("hidden");
+                pBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition bengali";
+                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
+                renderAdminTables();
+            }
             if (window.lucide) lucide.createIcons();
         }
 
