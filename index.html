@@ -306,35 +306,37 @@
 
     <script>
         // =====================================================================
-        // 1. OWNER CONFIGURATION & GLOBAL STATE
+        // 1. OWNER CONFIGURATION & GLOBAL STATE (NARUR CYBERCAFE / SP ENTERPRISE)
         // =====================================================================
         const SHOP_UPI_ID = "jeet099@ybl";
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
         const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v7/enquiries";
-        const TOPIC_CARDS = "narur_cybercafe/ayushman/v7/cards";
+        const TOPIC_CARDS = "narur_cybercafe/ayushman/v7/ready_cards";
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
         let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
         let mqttClients = [];
         let currentEnquiryDraft = null;
 
-        function normalizeMobile(num) {
-            const digits = String(num || "").replace(/\D/g, "");
+        function normalizeMobile(raw) {
+            const digits = String(raw || "").replace(/\D/g, "");
             return digits.length >= 10 ? digits.slice(-10) : digits;
         }
 
-        function publishAllBrokers(topic, payload, opts = { qos: 1, retain: true }) {
-            mqttClients.forEach(c => {
-                if (c && c.connected) {
-                    try { c.publish(topic, payload, opts); } catch (e) {}
-                }
+        function publishAllBrokers(topic, payload, options = { qos: 1, retain: true }) {
+            mqttClients.forEach(client => {
+                try {
+                    if (client && client.connected) {
+                        client.publish(topic, payload, options);
+                    }
+                } catch (e) {}
             });
         }
 
         // =====================================================================
-        // 2. REAL BINARY FILE UPLOADER (100% AD-FREE DIRECT FILE CDN)
+        // 2. 100% AD-FREE CLOUD STORAGE (NO TMPFILES / NO POPUP ADS EVER)
         // =====================================================================
         function dataUrlToBlob(dataUrl) {
             const parts = dataUrl.split(",");
@@ -348,89 +350,122 @@
             return new Blob([uInt8Array], { type: mime });
         }
 
-        async function uploadBinaryFileToCloud(blobOrFile, fileName) {
-            // Engine 1: Litterbox / Catbox Direct Raw CDN (100% Zero Ads, Direct Binary File)
+        function optimizeImageForCloud(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onerror = () => resolve("");
+                reader.onload = () => {
+                    const raw = reader.result;
+                    if (file.type && file.type.startsWith("image/") && file.type !== "image/gif") {
+                        const img = new Image();
+                        img.onload = () => {
+                            const maxW = 1280;
+                            let w = img.width, h = img.height;
+                            if (w > maxW) {
+                                h = Math.round((h * maxW) / w);
+                                w = maxW;
+                            }
+                            const canvas = document.createElement("canvas");
+                            canvas.width = w;
+                            canvas.height = h;
+                            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                            resolve(canvas.toDataURL("image/jpeg", 0.80));
+                        };
+                        img.onerror = () => resolve(raw);
+                        img.src = raw;
+                    } else {
+                        resolve(raw);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function uploadAdFreeCardToCloud(cardObj) {
+            const mob = normalizeMobile(cardObj.mobile);
+            // Store complete card payload (with dataUrl) inside Ad-Free JSONBlob HTTPS vault
             try {
-                const fd = new FormData();
-                fd.append("reqtype", "fileupload");
-                fd.append("time", "72h");
-                fd.append("fileToUpload", blobOrFile, fileName);
-                const res = await fetch("https://litterbox.catbox.moe/resources/internals/api.php", {
+                const res = await fetch("https://jsonblob.com/api/jsonBlob", {
                     method: "POST",
-                    body: fd
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify({
+                        id: cardObj.id,
+                        mobile: mob,
+                        name: cardObj.name,
+                        fileName: cardObj.fileName,
+                        fileType: cardObj.fileType,
+                        dataUrl: cardObj.dataUrl,
+                        uploadedAt: cardObj.uploadedAt
+                    })
                 });
                 if (res.ok) {
-                    const directUrl = (await res.text()).trim();
-                    if (directUrl.startsWith("https://")) {
-                        return directUrl;
+                    const loc = res.headers.get("Location") || res.headers.get("location") || "";
+                    const blobId = loc.split("/").pop();
+                    if (blobId) {
+                        const vaultApiUrl = `https://jsonblob.com/api/jsonBlob/${blobId}`;
+                        const metaOnly = {
+                            id: cardObj.id,
+                            mobile: mob,
+                            name: cardObj.name,
+                            fileName: cardObj.fileName,
+                            fileType: cardObj.fileType,
+                            vaultUrl: vaultApiUrl,
+                            uploadedAt: cardObj.uploadedAt
+                        };
+                        await fetch(`https://ntfy.sh/narur_ayu_adfree_${mob}`, {
+                            method: "POST",
+                            body: JSON.stringify(metaOnly)
+                        });
+                        publishAllBrokers(`${TOPIC_CARDS}/${mob}/${cardObj.id}`, JSON.stringify(metaOnly), { qos: 1, retain: true });
+                        return vaultApiUrl;
                     }
                 }
             } catch (e) {
-                console.warn("Litterbox upload fallback:", e);
+                console.warn("JSONBlob vault fallback:", e);
             }
 
-            // Engine 2: Catbox Permanent Direct CDN (Zero Ads)
+            // Fallback: Direct ntfy.sh binary attachment (100% Ad-Free raw file)
             try {
-                const fd2 = new FormData();
-                fd2.append("reqtype", "fileupload");
-                fd2.append("fileToUpload", blobOrFile, fileName);
-                const res2 = await fetch("https://catbox.moe/user/api.php", {
-                    method: "POST",
-                    body: fd2
+                const blob = dataUrlToBlob(cardObj.dataUrl);
+                const res2 = await fetch(`https://ntfy.sh/narur_ayu_file_${mob}_${cardObj.id}`, {
+                    method: "PUT",
+                    headers: { "Filename": cardObj.fileName },
+                    body: blob
                 });
                 if (res2.ok) {
-                    const directUrl2 = (await res2.text()).trim();
-                    if (directUrl2.startsWith("https://")) {
-                        return directUrl2;
+                    const data2 = await res2.json();
+                    if (data2 && data2.attachment && data2.attachment.url) {
+                        const meta2 = {
+                            id: cardObj.id,
+                            mobile: mob,
+                            name: cardObj.name,
+                            fileName: cardObj.fileName,
+                            fileType: cardObj.fileType,
+                            directRawUrl: data2.attachment.url,
+                            uploadedAt: cardObj.uploadedAt
+                        };
+                        await fetch(`https://ntfy.sh/narur_ayu_adfree_${mob}`, {
+                            method: "POST",
+                            body: JSON.stringify(meta2)
+                        });
+                        publishAllBrokers(`${TOPIC_CARDS}/${mob}/${cardObj.id}`, JSON.stringify(meta2), { qos: 1, retain: true });
+                        return data2.attachment.url;
                     }
                 }
-            } catch (e2) {
-                console.warn("Catbox upload fallback:", e2);
-            }
-
-            // Engine 3: tmpfiles.org raw direct stream fallback
-            try {
-                const fd3 = new FormData();
-                fd3.append("file", blobOrFile, fileName);
-                const res3 = await fetch("https://tmpfiles.org/api/v1/upload", {
-                    method: "POST",
-                    body: fd3
-                });
-                if (res3.ok) {
-                    const json3 = await res3.json();
-                    if (json3 && json3.status === "success" && json3.data && json3.data.url) {
-                        return json3.data.url.replace("tmpfiles.org/", "tmpfiles.org/dl/");
-                    }
-                }
-            } catch (e3) {}
+            } catch (e2) {}
 
             return null;
-        }
-
-        // Publish lightweight (<400 bytes) metadata + direct HTTPS fileUrl to BOTH ntfy.sh & MQTT
-        async function publishLightweightCardRecord(cardMeta) {
-            const mob = normalizeMobile(cardMeta.mobile);
-            const tinyJson = JSON.stringify(cardMeta);
-
-            // 1. Store on ntfy.sh per-mobile topic (tiny <400 bytes, NEVER blocked)
-            try {
-                await fetch(`https://ntfy.sh/narur_ayu_v7_${mob}`, {
-                    method: "POST",
-                    body: tinyJson
-                });
-            } catch (e) {}
-
-            // 2. Store on MQTT Retained topic (tiny <400 bytes, instant delivery)
-            publishAllBrokers(`${TOPIC_CARDS}/${mob}/${cardMeta.id}`, tinyJson, { qos: 1, retain: true });
         }
 
         async function fetchCloudCardRecordsForMobile(mobile) {
             const mob = normalizeMobile(mobile);
             const foundList = [];
 
-            // Fetch from ntfy.sh HTTPS endpoint
             try {
-                const res = await fetch(`https://ntfy.sh/narur_ayu_v7_${mob}/json?poll=1`);
+                const res = await fetch(`https://ntfy.sh/narur_ayu_adfree_${mob}/json?poll=1`);
                 if (res.ok) {
                     const text = await res.text();
                     const lines = text.trim().split("\n").filter(Boolean);
@@ -439,7 +474,17 @@
                             const row = JSON.parse(line);
                             if (row && row.message) {
                                 const rec = JSON.parse(row.message);
-                                if (rec && rec.id && rec.fileUrl && !foundList.some(x => x.id === rec.id)) {
+                                if (rec && rec.id && (rec.vaultUrl || rec.directRawUrl) && !foundList.some(x => x.id === rec.id)) {
+                                    // Hydrate full dataUrl from JSONBlob if available
+                                    if (rec.vaultUrl && !rec.dataUrl) {
+                                        try {
+                                            const vRes = await fetch(rec.vaultUrl);
+                                            if (vRes.ok) {
+                                                const vJson = await vRes.json();
+                                                if (vJson && vJson.dataUrl) rec.dataUrl = vJson.dataUrl;
+                                            }
+                                        } catch (e) {}
+                                    }
                                     foundList.push(rec);
                                 }
                             }
@@ -630,7 +675,7 @@
                 localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
             } catch (e) {}
 
-            const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile && (c.fileUrl || c.dataUrl));
+            const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile && (c.dataUrl || c.vaultUrl || c.directRawUrl));
             if (matchedCards.length === 0) {
                 const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
                 resultBox.innerHTML = `
@@ -668,7 +713,7 @@
                     <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                         ${matchedCards.map((card, idx) => {
                             const isPdf = card.fileType === "application/pdf" || (card.fileName && card.fileName.toLowerCase().endsWith(".pdf"));
-                            const previewSrc = card.dataUrl || card.fileUrl;
+                            const previewSrc = card.dataUrl || card.directRawUrl || "";
                             return `
                                 <div class="bg-white border border-emerald-200 rounded-2xl p-3 shadow-xs space-y-2.5">
                                     <div class="flex items-center justify-between gap-2">
@@ -679,7 +724,7 @@
                                     <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 overflow-hidden max-h-48 flex items-center justify-center">
                                         ${isPdf
                                             ? `<div class="py-4 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">PDF Document Ready</span></div>`
-                                            : `<img src="${previewSrc}" alt="Ayushman Card ${idx + 1}" class="max-h-44 w-auto rounded-lg object-contain mx-auto">`
+                                            : (previewSrc ? `<img src="${previewSrc}" alt="Ayushman Card ${idx + 1}" class="max-h-44 w-auto rounded-lg object-contain mx-auto">` : `<span class="text-xs text-slate-500 bengali">কার্ড প্রস্তুত আছে</span>`)
                                         }
                                     </div>
 
@@ -705,87 +750,76 @@
             const card = readyCards.find(c => c.id === cardId);
             if (!card) return;
 
-            if (card.dataUrl) {
+            if (!card.dataUrl && card.vaultUrl) {
+                showToast("⏳ কার্ড লোড হচ্ছে...", "info");
                 try {
-                    const blob = dataUrlToBlob(card.dataUrl);
-                    const blobUrl = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = blobUrl;
-                    a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
-                    showToast("📥 কার্ড ডাউনলোড শুরু হয়েছে!", "success");
-                    return;
+                    const vRes = await fetch(card.vaultUrl);
+                    if (vRes.ok) {
+                        const vJson = await vRes.json();
+                        if (vJson && vJson.dataUrl) card.dataUrl = vJson.dataUrl;
+                    }
                 } catch (e) {}
             }
 
-            if (card.fileUrl) {
-                showToast("⏳ কার্ড ডাউনলোড প্রস্তুত হচ্ছে...", "info");
-                try {
-                    const resp = await fetch(card.fileUrl);
-                    if (resp.ok) {
-                        const fileBlob = await resp.blob();
-                        const blobUrl = URL.createObjectURL(fileBlob);
-                        const a = document.createElement("a");
-                        a.href = blobUrl;
-                        a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
-                        showToast("✅ সরাসরি ফোনে ডাউনলোড সম্পন্ন!", "success");
-                        return;
-                    }
-                } catch (err) {
-                    console.warn("Silent blob download fallback:", err);
-                }
-
+            if (card.dataUrl) {
+                const blob = dataUrlToBlob(card.dataUrl);
+                const blobUrl = URL.createObjectURL(blob);
                 const a = document.createElement("a");
-                a.href = card.fileUrl;
+                a.href = blobUrl;
                 a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                showToast("📥 কার্ড ডাউনলোড হচ্ছে...", "success");
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+                showToast("✅ সরাসরি ফোনে ডাউনলোড সম্পন্ন (No Ads)!", "success");
+                return;
+            }
+
+            if (card.directRawUrl) {
+                try {
+                    const r = await fetch(card.directRawUrl);
+                    const b = await r.blob();
+                    const bUrl = URL.createObjectURL(b);
+                    const a = document.createElement("a");
+                    a.href = bUrl;
+                    a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(bUrl), 15000);
+                    showToast("✅ সরাসরি ফোনে ডাউনলোড সম্পন্ন!", "success");
+                } catch (e) {
+                    showToast("⚠️ দয়া করে PC থেকে কার্ডটি আবার Sync করুন!", "error");
+                }
             }
         }
 
         async function openCardFullPreview(cardId) {
             const card = readyCards.find(c => c.id === cardId);
             if (!card) return;
+
+            if (!card.dataUrl && card.vaultUrl) {
+                try {
+                    const vRes = await fetch(card.vaultUrl);
+                    if (vRes.ok) {
+                        const vJson = await vRes.json();
+                        if (vJson && vJson.dataUrl) card.dataUrl = vJson.dataUrl;
+                    }
+                } catch (e) {}
+            }
+
             if (card.dataUrl) {
                 const blob = dataUrlToBlob(card.dataUrl);
                 window.open(URL.createObjectURL(blob), "_blank");
-                return;
-            }
-            if (card.fileUrl) {
-                try {
-                    const resp = await fetch(card.fileUrl);
-                    if (resp.ok) {
-                        const fileBlob = await resp.blob();
-                        window.open(URL.createObjectURL(fileBlob), "_blank");
-                        return;
-                    }
-                } catch (e) {}
-                window.open(card.fileUrl, "_blank");
-            }
-        }
-
-        function openCardFullPreview(cardId) {
-            const card = readyCards.find(c => c.id === cardId);
-            if (!card) return;
-            if (card.fileUrl) {
-                window.open(card.fileUrl, "_blank");
-            } else if (card.dataUrl) {
-                const blob = dataUrlToBlob(card.dataUrl);
-                window.open(URL.createObjectURL(blob), "_blank");
+            } else if (card.directRawUrl) {
+                const r = await fetch(card.directRawUrl);
+                const b = await r.blob();
+                window.open(URL.createObjectURL(b), "_blank");
             }
         }
 
         // =====================================================================
-        // 6. PC ADMIN UPLOAD (MULTIPLE FILES -> DIRECT FILE SERVER + WHATSAPP)
+        // 6. PC ADMIN UPLOAD (100% AD-FREE CLOUD STORAGE)
         // =====================================================================
         function setupPcUploadForm() {
             const fileInput = document.getElementById("pc-card-file");
@@ -823,7 +857,7 @@
 
                 const btn = document.getElementById("pc-upload-btn");
                 btn.disabled = true;
-                btn.textContent = `⏳ ${files.length}টি ফাইল ক্লাউডে আপলোড হচ্ছে...`;
+                btn.textContent = `⏳ ${files.length}টি ফাইল অ্যাড-ফ্রি ক্লাউডে আপলোড হচ্ছে...`;
 
                 try {
                     const uploadedAt = new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -831,8 +865,7 @@
 
                     for (let i = 0; i < files.length; i++) {
                         const file = files[i];
-                        const fileUrl = await uploadBinaryFileToCloud(file, file.name);
-                        const localDataUrl = await readLocalDataUrl(file);
+                        const localDataUrl = await optimizeImageForCloud(file);
 
                         const cardObj = {
                             id: `card_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
@@ -840,21 +873,16 @@
                             name,
                             fileName: file.name,
                             fileType: file.type || "application/octet-stream",
-                            fileUrl: fileUrl || "",
                             dataUrl: localDataUrl,
+                            vaultUrl: "",
+                            directRawUrl: "",
                             uploadedAt
                         };
 
-                        if (fileUrl) {
-                            await publishLightweightCardRecord({
-                                id: cardObj.id,
-                                mobile,
-                                name,
-                                fileName: file.name,
-                                fileType: cardObj.fileType,
-                                fileUrl,
-                                uploadedAt
-                            });
+                        const savedCloudUrl = await uploadAdFreeCardToCloud(cardObj);
+                        if (savedCloudUrl) {
+                            if (savedCloudUrl.includes("jsonblob.com")) cardObj.vaultUrl = savedCloudUrl;
+                            else cardObj.directRawUrl = savedCloudUrl;
                             cloudSuccess++;
                         }
 
@@ -872,9 +900,9 @@
                     renderAdminTables();
 
                     if (cloudSuccess > 0) {
-                        showToast(`✅ ${name} (${mobile})-এর ${cloudSuccess}টি কার্ড মোবাইলের জন্য রেডি!`, "success");
+                        showToast(`✅ ${name} (${mobile})-এর ${cloudSuccess}টি কার্ড ১০০% অ্যাড-ফ্রি মোবাইলে রেডি!`, "success");
                     } else {
-                        showToast("⚠️ ফাইল সার্ভারে আপলোড হয়নি, কার্ডের পাশের Sync বাটনে চাপুন!", "error");
+                        showToast("⚠️ ক্লাউডে সিঙ্ক হয়নি, কার্ডের পাশের Sync বাটনে চাপুন!", "error");
                     }
                 } catch (err) {
                     showToast("ফাইল আপলোড করতে সমস্যা হয়েছে!", "error");
@@ -921,20 +949,23 @@
             if (readyCards.length === 0) {
                 cardsBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো কার্ড আপলোড করা হয়নি।</p>`;
             } else {
-                cardsBox.innerHTML = readyCards.map(c => `
+                cardsBox.innerHTML = readyCards.map(c => {
+                    const isAdFreeLive = Boolean(c.vaultUrl || c.directRawUrl);
+                    return `
                     <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex flex-wrap items-center justify-between gap-2">
                         <div class="min-w-0">
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
-                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${c.fileUrl ? "✅ Mobile Live" : "⚠️ Needs Sync"}</p>
+                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${isAdFreeLive ? "✅ Ad-Free Mobile Live" : "⚠️ Needs Sync"}</p>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button onclick="republishSingleCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold bengali">☁️ Sync</button>
-                            ${c.fileUrl ? `<button onclick="sendCardLinkWhatsApp('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-[#25D366] text-slate-950 text-xs font-extrabold bengali">📲 WA</button>` : ""}
+                            <button onclick="sendCardLinkWhatsApp('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-[#25D366] text-slate-950 text-xs font-extrabold bengali">📲 WA</button>
                             <button onclick="downloadReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold bengali">Download</button>
                             <button onclick="deleteReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold">✕</button>
                         </div>
                     </div>
-                `).join("");
+                `;
+                }).join("");
             }
         }
 
@@ -950,45 +981,34 @@
                 showToast("এই ফাইলটি পুনরায় সিলেক্ট করে আপলোড করুন!", "error");
                 return;
             }
-            showToast(`⏳ ${cardObj.fileName} ফাইল সার্ভারে পাঠানো হচ্ছে...`, "info");
+            showToast(`⏳ ${cardObj.fileName} অ্যাড-ফ্রি সার্ভারে পাঠানো হচ্ছে...`, "info");
 
-            const blob = dataUrlToBlob(cardObj.dataUrl);
-            const fileUrl = await uploadBinaryFileToCloud(blob, cardObj.fileName);
+            // Clear any old tmpfiles URL to eliminate pop-up ads
+            cardObj.fileUrl = "";
+            const savedCloudUrl = await uploadAdFreeCardToCloud(cardObj);
 
-            if (fileUrl) {
-                cardObj.fileUrl = fileUrl;
-                const mob = normalizeMobile(cardObj.mobile);
-                await publishLightweightCardRecord({
-                    id: cardObj.id,
-                    mobile: mob,
-                    name: cardObj.name,
-                    fileName: cardObj.fileName,
-                    fileType: cardObj.fileType,
-                    fileUrl,
-                    uploadedAt: cardObj.uploadedAt
-                });
+            if (savedCloudUrl) {
+                if (savedCloudUrl.includes("jsonblob.com")) cardObj.vaultUrl = savedCloudUrl;
+                else cardObj.directRawUrl = savedCloudUrl;
                 try {
                     localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
                 } catch (e) {}
                 renderAdminTables();
-                showToast(`✅ ${cardObj.fileName} এখন যেকোনো মোবাইলে দেখা ও ডাউনলোড যাবে!`, "success");
+                showToast(`✅ ${cardObj.fileName} এখন ১০০% অ্যাড-ফ্রি মোবাইলে ডাউনলোড হবে!`, "success");
             } else {
-                showToast("⚠️ ফাইল সার্ভারে কানেক্ট হয়নি, আবার চেষ্টা করুন!", "error");
+                showToast("⚠️ সার্ভারে কানেক্ট হয়নি, আবার চেষ্টা করুন!", "error");
             }
         }
 
         function sendCardLinkWhatsApp(id) {
             const cardObj = readyCards.find(c => c.id === id);
-            if (!cardObj || !cardObj.fileUrl) return;
+            if (!cardObj) return;
             const mob = normalizeMobile(cardObj.mobile);
             const msg = [
                 `🏥 *NARUR CYBERCAFE / Sp Enterprise*`,
                 `নমস্কার *${cardObj.name}*, আপনার আয়ুষ্মান কার্ড তৈরি হয়ে গেছে!`,
                 ``,
-                `📥 *সরাসরি ডাউনলোড লিঙ্ক:*`,
-                `${cardObj.fileUrl}`,
-                ``,
-                `অথবা আমাদের পোর্টালে গিয়ে আপনার মোবাইল নম্বর (${mob}) দিয়ে ডাউনলোড করুন:`,
+                `📥 *কার্ড ডাউনলোড করতে নিচের পোর্টালে গিয়ে আপনার মোবাইল নম্বর (${mob}) দিন:*`,
                 `https://chakdahademo-prog.github.io/Ayushman-Card/`
             ].join("\n");
             window.open(`https://wa.me/91${mob}?text=${encodeURIComponent(msg)}`, "_blank");
