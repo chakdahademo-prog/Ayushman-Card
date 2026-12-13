@@ -306,7 +306,7 @@
 
     <script>
         // =====================================================================
-        // 1. OWNER CONFIGURATION (NARUR CYBERCAFE / SP ENTERPRISE)
+        // 1. OWNER CONFIGURATION & GLOBAL STATE
         // =====================================================================
         const SHOP_UPI_ID = "jeet099@ybl";
         const SHOP_WHATSAPP = "917001474151";
@@ -320,21 +320,21 @@
         let mqttClients = [];
         let currentEnquiryDraft = null;
 
-        function normalizeMobile(raw) {
-            const digits = String(raw || "").replace(/\D/g, "");
+        function normalizeMobile(num) {
+            const digits = String(num || "").replace(/\D/g, "");
             return digits.length >= 10 ? digits.slice(-10) : digits;
         }
 
-        function publishAllBrokers(topic, payloadStr, options = { qos: 1, retain: true }) {
+        function publishAllBrokers(topic, payload, opts = { qos: 1, retain: true }) {
             mqttClients.forEach(c => {
                 if (c && c.connected) {
-                    try { c.publish(topic, payloadStr, options); } catch (e) {}
+                    try { c.publish(topic, payload, opts); } catch (e) {}
                 }
             });
         }
 
         // =====================================================================
-        // 2. REAL BINARY FILE UPLOADER (TMPFILES.ORG & FILE.IO DIRECT HTTPS)
+        // 2. REAL BINARY FILE UPLOADER (100% AD-FREE DIRECT FILE CDN)
         // =====================================================================
         function dataUrlToBlob(dataUrl) {
             const parts = dataUrl.split(",");
@@ -349,43 +349,60 @@
         }
 
         async function uploadBinaryFileToCloud(blobOrFile, fileName) {
-            // Engine 1: tmpfiles.org HTTPS Direct File Hosting (CORS enabled, returns direct HTTPS download URL)
+            // Engine 1: Litterbox / Catbox Direct Raw CDN (100% Zero Ads, Direct Binary File)
             try {
                 const fd = new FormData();
-                fd.append("file", blobOrFile, fileName);
-                const res = await fetch("https://tmpfiles.org/api/v1/upload", {
+                fd.append("reqtype", "fileupload");
+                fd.append("time", "72h");
+                fd.append("fileToUpload", blobOrFile, fileName);
+                const res = await fetch("https://litterbox.catbox.moe/resources/internals/api.php", {
                     method: "POST",
                     body: fd
                 });
                 if (res.ok) {
-                    const json = await res.json();
-                    if (json && json.status === "success" && json.data && json.data.url) {
-                        // Convert https://tmpfiles.org/12345/card.pdf -> https://tmpfiles.org/dl/12345/card.pdf
-                        const directUrl = json.data.url.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+                    const directUrl = (await res.text()).trim();
+                    if (directUrl.startsWith("https://")) {
                         return directUrl;
                     }
                 }
             } catch (e) {
-                console.warn("tmpfiles upload fallback:", e);
+                console.warn("Litterbox upload fallback:", e);
             }
 
-            // Engine 2: file.io HTTPS Direct File Hosting
+            // Engine 2: Catbox Permanent Direct CDN (Zero Ads)
             try {
                 const fd2 = new FormData();
-                fd2.append("file", blobOrFile, fileName);
-                const res2 = await fetch("https://file.io/?expires=1w", {
+                fd2.append("reqtype", "fileupload");
+                fd2.append("fileToUpload", blobOrFile, fileName);
+                const res2 = await fetch("https://catbox.moe/user/api.php", {
                     method: "POST",
                     body: fd2
                 });
                 if (res2.ok) {
-                    const json2 = await res2.json();
-                    if (json2 && json2.success && json2.link) {
-                        return json2.link;
+                    const directUrl2 = (await res2.text()).trim();
+                    if (directUrl2.startsWith("https://")) {
+                        return directUrl2;
                     }
                 }
             } catch (e2) {
-                console.warn("file.io upload fallback:", e2);
+                console.warn("Catbox upload fallback:", e2);
             }
+
+            // Engine 3: tmpfiles.org raw direct stream fallback
+            try {
+                const fd3 = new FormData();
+                fd3.append("file", blobOrFile, fileName);
+                const res3 = await fetch("https://tmpfiles.org/api/v1/upload", {
+                    method: "POST",
+                    body: fd3
+                });
+                if (res3.ok) {
+                    const json3 = await res3.json();
+                    if (json3 && json3.status === "success" && json3.data && json3.data.url) {
+                        return json3.data.url.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+                    }
+                }
+            } catch (e3) {}
 
             return null;
         }
@@ -637,49 +654,54 @@
 
         function renderFoundCardsInBox(mobile, matchedCards) {
             const resultBox = document.getElementById("card-result-box");
-            const cardsHtml = matchedCards.map((card, idx) => {
-                const isPdf = (card.fileType && card.fileType === "application/pdf") || card.fileName.toLowerCase().endsWith(".pdf");
-                const previewSrc = card.dataUrl || card.fileUrl;
-                return `
-                    <div class="bg-white border border-emerald-200 rounded-2xl p-3 space-y-2.5 shadow-xs">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-extrabold text-emerald-700 bengali">কার্ড #${idx + 1}</span>
-                            <span class="text-[11px] text-slate-500 truncate max-w-[180px]">${escapeHtml(card.fileName)}</span>
-                        </div>
-                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 overflow-hidden max-h-52 flex items-center justify-center">
-                            ${isPdf
-                                ? `<div class="py-4 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">${escapeHtml(card.fileName)}</span></div>`
-                                : `<img src="${escapeHtml(previewSrc)}" alt="Ayushman Card ${idx + 1}" class="max-h-48 w-auto rounded-lg object-contain mx-auto">`
-                            }
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" onclick="openCardFullPreview('${card.id}')"
-                                    class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1 transition bengali">
-                                <span>👁️ দেখুন</span>
-                            </button>
-                            <button type="button" onclick="downloadReadyCard('${card.id}')"
-                                    class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-xs flex items-center justify-center gap-1 transition bengali">
-                                <span>📥 ডাউনলোড</span>
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join("");
+            const firstCard = matchedCards[0];
 
             resultBox.innerHTML = `
-                <div class="w-full space-y-3 text-center">
-                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold bengali">
-                        ✅ এই নম্বরে মোট ${matchedCards.length}টি আয়ুষ্মান কার্ড রেডি আছে!
+                <div class="w-full space-y-3 text-left">
+                    <div class="text-center space-y-1">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold bengali">
+                            ✅ আপনার মোট ${matchedCards.length}টি আয়ুষ্মান কার্ড তৈরি আছে!
+                        </div>
+                        <p class="text-sm font-extrabold text-slate-900 bengali">নাম: ${escapeHtml(firstCard.name)} (${escapeHtml(mobile)})</p>
                     </div>
-                    <p class="text-sm font-extrabold text-slate-900 bengali">কাস্টমার: ${escapeHtml(matchedCards[0].name)} (${escapeHtml(mobile)})</p>
-                    <div class="space-y-3 max-h-96 overflow-y-auto pr-1">
-                        ${cardsHtml}
+
+                    <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                        ${matchedCards.map((card, idx) => {
+                            const isPdf = card.fileType === "application/pdf" || (card.fileName && card.fileName.toLowerCase().endsWith(".pdf"));
+                            const previewSrc = card.dataUrl || card.fileUrl;
+                            return `
+                                <div class="bg-white border border-emerald-200 rounded-2xl p-3 shadow-xs space-y-2.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-extrabold text-indigo-700 bengali">কার্ড #${idx + 1}: ${escapeHtml(card.fileName)}</span>
+                                        <span class="text-[10px] text-slate-400">${escapeHtml(card.uploadedAt || "")}</span>
+                                    </div>
+
+                                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 overflow-hidden max-h-48 flex items-center justify-center">
+                                        ${isPdf
+                                            ? `<div class="py-4 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">PDF Document Ready</span></div>`
+                                            : `<img src="${previewSrc}" alt="Ayushman Card ${idx + 1}" class="max-h-44 w-auto rounded-lg object-contain mx-auto">`
+                                        }
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" onclick="downloadReadyCard('${card.id}')"
+                                                class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-sm flex items-center justify-center gap-1.5 transition bengali">
+                                            <span>📥 ডাউনলোড করুন</span>
+                                        </button>
+                                        <button type="button" onclick="openCardFullPreview('${card.id}')"
+                                                class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition bengali">
+                                            <span>👁️ ফুল স্ক্রিন</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join("")}
                     </div>
                 </div>
             `;
         }
 
-        function downloadReadyCard(cardId) {
+        async function downloadReadyCard(cardId) {
             const card = readyCards.find(c => c.id === cardId);
             if (!card) return;
 
@@ -700,14 +722,54 @@
             }
 
             if (card.fileUrl) {
+                showToast("⏳ কার্ড ডাউনলোড প্রস্তুত হচ্ছে...", "info");
+                try {
+                    const resp = await fetch(card.fileUrl);
+                    if (resp.ok) {
+                        const fileBlob = await resp.blob();
+                        const blobUrl = URL.createObjectURL(fileBlob);
+                        const a = document.createElement("a");
+                        a.href = blobUrl;
+                        a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+                        showToast("✅ সরাসরি ফোনে ডাউনলোড সম্পন্ন!", "success");
+                        return;
+                    }
+                } catch (err) {
+                    console.warn("Silent blob download fallback:", err);
+                }
+
                 const a = document.createElement("a");
                 a.href = card.fileUrl;
                 a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-                a.target = "_blank";
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
                 showToast("📥 কার্ড ডাউনলোড হচ্ছে...", "success");
+            }
+        }
+
+        async function openCardFullPreview(cardId) {
+            const card = readyCards.find(c => c.id === cardId);
+            if (!card) return;
+            if (card.dataUrl) {
+                const blob = dataUrlToBlob(card.dataUrl);
+                window.open(URL.createObjectURL(blob), "_blank");
+                return;
+            }
+            if (card.fileUrl) {
+                try {
+                    const resp = await fetch(card.fileUrl);
+                    if (resp.ok) {
+                        const fileBlob = await resp.blob();
+                        window.open(URL.createObjectURL(fileBlob), "_blank");
+                        return;
+                    }
+                } catch (e) {}
+                window.open(card.fileUrl, "_blank");
             }
         }
 
