@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NARUR CYBERCAFE / Sp Enterprise - আয়ুষ্মান ও মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা ও PVC কার্ড পোর্টাল</title>
+    <title>NARUR CYBERCAFE / Sp Enterprise - Ayushman Card Enquiry & Download (₹10)</title>
     <meta name="theme-color" content="#059669">
 
     <!-- Tailwind CSS -->
@@ -15,7 +15,7 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <!-- QRCode.js for ₹10 & ₹70 UPI Payment -->
+    <!-- QRCode.js for ₹10 UPI Payment -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <!-- MQTT.js for Live PC-to-Mobile Sync -->
@@ -47,11 +47,11 @@
                     <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
                         NARUR CYBERCAFE <span class="text-emerald-600">/ Sp Enterprise</span>
                     </h1>
-                    <p class="text-[11px] sm:text-xs text-slate-500 bengali truncate">আয়ুষ্মান ভারত ও মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা এবং PVC কার্ড পোর্টাল</p>
+                    <p class="text-[11px] sm:text-xs text-slate-500 bengali truncate">আয়ুষ্মান কার্ড এনকোয়ারি ও ডাউনলোড পোর্টাল</p>
                 </div>
             </div>
 
-            <!-- View Switcher (Customer Portal vs PC Upload Admin) -->
+            <!-- View Switcher (Customer vs PC Upload Admin) -->
             <div class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200 shrink-0">
                 <button id="tab-cust-btn" onclick="switchView('customer')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition bengali">
                     <i data-lucide="search" class="w-3.5 h-3.5"></i>
@@ -66,7 +66,7 @@
     </header>
 
     <!-- ===================================================================== -->
-    <!-- 1. CUSTOMER PORTAL VIEW (₹10 ENQUIRY + DIRECT DOWNLOAD + ₹70 PVC CARD) -->
+    <!-- 1. CUSTOMER PORTAL VIEW (₹10 ENQUIRY + DIRECT CARD DOWNLOAD)          -->
     <!-- ===================================================================== -->
     <main id="customer-view" class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
@@ -74,55 +74,39 @@
         <div class="bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-800 rounded-3xl p-5 sm:p-7 text-white shadow-lg">
             <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div class="space-y-2 max-w-2xl">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider bengali">
-                        ⚡ মাত্র ₹১০-এ স্বাস্থ্য কার্ড চেক ও ₹৭০-এ অরিজিনাল PVC কার্ড প্রিন্ট
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider">
+                        ⚡ মাত্র ₹১০ টাকায় আয়ুষ্মান কার্ড চেক ও ডাউনলোড
                     </span>
                     <h2 class="text-xl sm:text-3xl font-extrabold leading-tight bengali">
-                        আয়ুষ্মান ভারত ও মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা কার্ড চেক, ডাউনলোড ও PVC প্রিন্ট! 🏥🪪
+                        আপনার আয়ুষ্মান ভারত (৫ লক্ষ টাকার স্বাস্থ্য কার্ড) তৈরি হয়েছে কি না চেক করুন! 🏥
                     </h2>
                     <p class="text-xs sm:text-sm text-emerald-100 bengali">
-                        রেশন কার্ডের ধরন (<strong>SPHH, PHH, AAY, RKSY-I, RKSY-II</strong>) বা আধার নম্বর দিয়ে মাত্র <strong>₹১০</strong>-এ কার্ডের স্ট্যাটাস চেক করুন এবং মাত্র <strong>₹৭০</strong>-এ শক্ত প্লাস্টিক PVC স্মার্ট কার্ড অর্ডার করুন।
+                        মাত্র <strong>₹১০ সার্ভিস চার্জ</strong> দিয়ে এনকোয়ারি পাঠান—আমাদের অফিস থেকে কার্ড চেক করে সরাসরি এই পোর্টালেই আপনার কার্ড আপলোড করে দেওয়া হবে!
                     </p>
                 </div>
 
-                <div class="flex sm:flex-row md:flex-col gap-2.5 shrink-0 w-full md:w-52">
-                    <div class="flex-1 bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl p-3 text-center">
-                        <p class="text-[11px] font-bold uppercase text-amber-300 bengali">স্বাস্থ্য কার্ড এনকোয়ারি</p>
-                        <p class="text-2xl font-black text-white">₹১০<span class="text-xs font-semibold">/কার্ড</span></p>
-                    </div>
-                    <div class="flex-1 bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl p-3 text-center">
-                        <p class="text-[11px] font-bold uppercase text-amber-300 bengali">PVC স্মার্ট কার্ড</p>
-                        <p class="text-2xl font-black text-white">₹৭০<span class="text-xs font-semibold">/কার্ড</span></p>
-                    </div>
+                <div class="bg-white/15 backdrop-blur-md border border-white/25 rounded-2xl p-4 text-center shrink-0 w-full md:w-52">
+                    <p class="text-xs font-bold uppercase text-amber-300 bengali">এনকোয়ারি ফি</p>
+                    <p class="text-3xl font-black text-white mt-0.5">₹১০<span class="text-sm font-semibold">/কার্ড</span></p>
+                    <p class="text-[11px] text-emerald-100 mt-1 bengali">✓ সরাসরি PDF / ছবি ডাউনলোড</p>
                 </div>
             </div>
         </div>
 
-        <!-- Two Column Grid: Left (₹10 Health Card Enquiry Form) | Right (Download Card + ₹70 PVC Order) -->
+        <!-- Two Column Grid: Left (₹10 New Enquiry Form) | Right (Download Ready Card) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-            <!-- LEFT: ₹10 Ayushman & Mukhyamantri Swasthya Bima Enquiry Form (6 Columns) -->
+            <!-- LEFT: ₹10 Ayushman Card Enquiry Form (6 Columns) -->
             <div class="lg:col-span-6 bg-white rounded-3xl border border-emerald-200 shadow-sm p-5 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
-                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">১. আয়ুষ্মান ও মুখ্যমন্ত্রী স্বাস্থ্যবীমা এনকোয়ারি (₹১০)</h3>
-                        <p class="text-xs text-slate-500 bengali">স্কিম ও রেশন কার্ডের ধরন বেছে নিয়ে ₹১০ পেমেন্ট করুন</p>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">১. নতুন আয়ুষ্মান কার্ড এনকোয়ারি (₹১০)</h3>
+                        <p class="text-xs text-slate-500 bengali">তথ্য দিয়ে ₹১০ পেমেন্ট করলেই কার্ড চেক করা হবে</p>
                     </div>
                     <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold bengali">ফি: ₹১০</span>
                 </div>
 
                 <div class="space-y-3.5">
-                    <!-- Scheme Selection -->
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">যোজনার নাম বেছে নিন *</label>
-                        <select id="enq-scheme-type"
-                                class="w-full px-4 py-2.5 bg-emerald-50/60 border border-emerald-300 rounded-xl text-sm font-extrabold text-emerald-900 focus:ring-2 focus:ring-emerald-500 outline-none bengali">
-                            <option value="আয়ুষ্মান ভারত ও মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা (উভয়ই)">আয়ুষ্মান ভারত ও মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা (উভয়ই চেক করুন)</option>
-                            <option value="আয়ুষ্মান ভারত যোজনা (Ayushman Bharat)">আয়ুষ্মান ভারত যোজনা (Ayushman Bharat)</option>
-                            <option value="মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা (Mukhyamantri Swasthya Bima)">মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা (Mukhyamantri Swasthya Bima)</option>
-                        </select>
-                    </div>
-
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কাস্টমারের পুরো নাম *</label>
                         <input type="text" id="enq-name" placeholder="যেমন: সুজিত বিশ্বাস"
@@ -135,26 +119,10 @@
                                class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold tracking-wider focus:ring-2 focus:ring-emerald-500 outline-none">
                     </div>
 
-                    <!-- Ration Card Category Selector -->
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <div class="sm:col-span-5">
-                            <label class="block text-xs font-bold text-slate-700 mb-1 bengali">রেশন কার্ডের ধরন *</label>
-                            <select id="enq-ration-cat" onchange="updateIdPlaceholder()"
-                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-extrabold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none bengali">
-                                <option value="SPHH">SPHH (বিশেষ অগ্রাধিকার)</option>
-                                <option value="PHH">PHH (অগ্রাধিকার পরিবার)</option>
-                                <option value="AAY">AAY (অন্ত্যোদয় অন্ন যোজনা)</option>
-                                <option value="RKSY-I">RKSY - 1</option>
-                                <option value="RKSY-II">RKSY - 2</option>
-                                <option value="Aadhaar Only">শুধু আধার নম্বর</option>
-                            </select>
-                        </div>
-
-                        <div class="sm:col-span-7">
-                            <label id="enq-id-label" class="block text-xs font-bold text-slate-700 mb-1 bengali">রেশন কার্ড নম্বর *</label>
-                            <input type="text" id="enq-id-num" placeholder="SPHH রেশন কার্ড নম্বর লিখুন"
-                                   class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold uppercase tracking-wide focus:ring-2 focus:ring-emerald-500 outline-none">
-                        </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">আধার নম্বর অথবা রেশন কার্ড নম্বর *</label>
+                        <input type="text" id="enq-id-num" placeholder="১২ সংখ্যার আধার বা রেশন কার্ড নম্বর লিখুন"
+                               class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none bengali">
                     </div>
 
                     <div>
@@ -163,112 +131,63 @@
                                class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none bengali">
                     </div>
 
-                    <button type="button" onclick="openServicePaymentModal('ayushman')" class="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold rounded-2xl text-sm sm:text-base shadow-md flex items-center justify-center gap-2 transition bengali">
+                    <button type="button" onclick="openTenRupeePayment()" class="w-full py-3.5 px-6 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold rounded-2xl text-sm sm:text-base shadow-md flex items-center justify-center gap-2 transition bengali">
                         <i data-lucide="qr-code" class="w-4 h-4"></i>
-                        <span>₹১০ পেমেন্ট করে কার্ড এনকোয়ারি পাঠান</span>
+                        <span>₹১০ পেমেন্ট করে এনকোয়ারি পাঠান</span>
                     </button>
                 </div>
             </div>
 
-            <!-- RIGHT COLUMN: Card Download Box + ₹70 PVC Card Order Box (6 Columns) -->
-            <div class="lg:col-span-6 space-y-6">
-
-                <!-- 2. Download Ready Ayushman / Swasthya Bima Card -->
-                <div class="bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-5 sm:p-6 space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div>
-                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">২. আপনার স্বাস্থ্য কার্ড ডাউনলোড করুন</h3>
-                            <p class="text-xs text-slate-500 bengali">আয়ুষ্মান বা মুখ্যমন্ত্রী স্বাস্থ্যবীমা কার্ড রেডি হয়েছে কি না দেখুন</p>
-                        </div>
-                        <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold bengali">📥 ডাউনলোড</span>
+            <!-- RIGHT: Check & Download Uploaded Ayushman Card (6 Columns) -->
+            <div class="lg:col-span-6 bg-white rounded-3xl border-2 border-indigo-200 shadow-sm p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">২. আপনার আয়ুষ্মান কার্ড ডাউনলোড করুন</h3>
+                        <p class="text-xs text-slate-500 bengali">আপনার মোবাইল নম্বর দিয়ে কার্ড রেডি হয়েছে কি না দেখুন</p>
                     </div>
-
-                    <div class="flex gap-2">
-                        <input type="tel" id="search-mobile-input" maxlength="10" placeholder="আপনার ১০ সংখ্যার মোবাইল নম্বর দিন..."
-                               class="flex-1 px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold tracking-wider focus:ring-2 focus:ring-indigo-500 outline-none">
-                        <button type="button" onclick="searchCustomerCard()" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm transition bengali shrink-0">
-                            🔍 খুঁজুন
-                        </button>
-                    </div>
-
-                    <div id="card-result-box" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-5 text-center space-y-2.5 min-h-[160px] flex flex-col items-center justify-center">
-                        <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">
-                            🪪
-                        </div>
-                        <p class="text-xs sm:text-sm font-bold text-slate-700 bengali">মোবাইল নম্বর লিখে "খুঁজুন" বাটনে চাপ দিন</p>
-                        <p class="text-[11px] text-slate-500 max-w-xs bengali">
-                            NARUR CYBERCAFE থেকে আপনার আয়ুষ্মান বা মুখ্যমন্ত্রী স্বাস্থ্যবীমা কার্ড আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।
-                        </p>
-                    </div>
+                    <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold bengali">📥 ডাউনলোড</span>
                 </div>
 
-                <!-- 3. PVC Smart Card Print Order (₹70) -->
-                <div class="bg-white rounded-3xl border-2 border-amber-300 shadow-sm p-5 sm:p-6 space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div>
-                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 bengali">৩. PVC স্মার্ট কার্ড প্রিন্ট অর্ডার (₹৭০)</h3>
-                            <p class="text-xs text-slate-500 bengali">ATM কার্ডের মতো শক্ত ও ওয়াটারপ্রুফ PVC কার্ড প্রিন্ট করুন</p>
-                        </div>
-                        <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold bengali">মাত্র ₹৭০</span>
-                    </div>
-
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কাস্টমারের নাম *</label>
-                                <input type="text" id="pvc-name" placeholder="যেমন: অমিত দাস"
-                                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-amber-500 outline-none bengali">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1 bengali">মোবাইল নম্বর (১০ সংখ্যা) *</label>
-                                <input type="tel" id="pvc-mobile" maxlength="10" placeholder="9876543210"
-                                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold tracking-wider focus:ring-2 focus:ring-amber-500 outline-none">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কার্ডের ধরন বেছে নিন (Select Card Type) *</label>
-                            <select id="pvc-card-type"
-                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none bengali">
-                                <option value="আয়ুষ্মান ভারত কার্ড (Ayushman Card)">🏥 আয়ুষ্মান ভারত কার্ড (Ayushman Card)</option>
-                                <option value="মুখ্যমন্ত্রী স্বাস্থ্যবীমা কার্ড (Mukhyamantri Swasthya Bima)">🏥 মুখ্যমন্ত্রী স্বাস্থ্যবীমা কার্ড (Mukhyamantri Swasthya Bima)</option>
-                                <option value="আধার কার্ড (Aadhaar PVC Card)">🪪 আধার কার্ড (Aadhaar PVC Card)</option>
-                                <option value="ভোটার কার্ড (Voter EPIC PVC)">🗳️ ভোটার কার্ড (Voter EPIC PVC)</option>
-                                <option value="প্যান কার্ড (PAN PVC Card)">💳 প্যান কার্ড (PAN PVC Card)</option>
-                                <option value="রেশন কার্ড (Digital Ration PVC)">🌾 রেশন কার্ড (Digital Ration PVC)</option>
-                                <option value="ড্রাইভিং লাইসেন্স / অন্যান্য কার্ড">🚗 ড্রাইভিং লাইসেন্স / অন্যান্য কার্ড</option>
-                            </select>
-                        </div>
-
-                        <button type="button" onclick="openServicePaymentModal('pvc')"
-                                class="w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-slate-950 font-extrabold rounded-2xl text-sm sm:text-base shadow-md flex items-center justify-center gap-2 transition bengali">
-                            <i data-lucide="credit-card" class="w-4 h-4"></i>
-                            <span>₹৭০ পেমেন্ট করে PVC কার্ড অর্ডার করুন</span>
-                        </button>
-                    </div>
+                <!-- Mobile Number Search Box -->
+                <div class="flex gap-2">
+                    <input type="tel" id="search-mobile-input" maxlength="10" placeholder="আপনার ১০ সংখ্যার মোবাইল নম্বর দিন..."
+                           class="flex-1 px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold tracking-wider focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <button type="button" onclick="searchCustomerCard()" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm transition bengali shrink-0">
+                        🔍 খুঁজুন
+                    </button>
                 </div>
 
+                <!-- Search Result Area -->
+                <div id="card-result-box" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-3 min-h-[250px] flex flex-col items-center justify-center">
+                    <div class="w-14 h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl">
+                        🪪
+                    </div>
+                    <p class="text-sm font-bold text-slate-700 bengali">আপনার মোবাইল নম্বর লিখে "খুঁজুন" বাটনে চাপ দিন</p>
+                    <p class="text-xs text-slate-500 max-w-xs bengali">
+                        NARUR CYBERCAFE থেকে আপনার কার্ড আপলোড করা হয়ে গেলে এখানে সরাসরি ছবি/PDF দেখতে ও ডাউনলোড করতে পারবেন।
+                    </p>
+                </div>
             </div>
         </div>
     </main>
 
     <!-- ===================================================================== -->
-    <!-- 2. PC ADMIN PANEL (DIRECT UPLOAD HEALTH CARD FROM COMPUTER)           -->
+    <!-- 2. PC ADMIN PANEL (DIRECT UPLOAD AYUSHMAN CARD FROM COMPUTER)         -->
     <!-- ===================================================================== -->
     <main id="pc-admin-view" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
         <!-- Revenue & Stats Strip -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-                <p class="text-xs font-bold text-slate-500 bengali">মোট এনকোয়ারি (₹১০) ও PVC অর্ডার (₹৭০)</p>
+                <p class="text-xs font-bold text-slate-500 bengali">মোট এনকোয়ারি এসেছে</p>
                 <p id="stat-total-enq" class="text-2xl font-black text-slate-900 mt-1">0</p>
             </div>
             <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-xs">
-                <p class="text-xs font-bold text-emerald-700 bengali">মোট আনুমানিক আয়</p>
+                <p class="text-xs font-bold text-emerald-700 bengali">মোট আয় (₹১০ × এনকোয়ারি)</p>
                 <p class="text-2xl font-black text-emerald-700 mt-1">₹<span id="stat-total-income">0</span></p>
             </div>
             <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-xs">
-                <p class="text-xs font-bold text-indigo-700 bengali">আপলোড করা রেডি স্বাস্থ্য কার্ড</p>
+                <p class="text-xs font-bold text-indigo-700 bengali">আপলোড করা রেডি কার্ড</p>
                 <p id="stat-uploaded-cards" class="text-2xl font-black text-indigo-700 mt-1">0</p>
             </div>
         </div>
@@ -278,8 +197,8 @@
             <!-- LEFT: Computer Upload Form (5 Columns) -->
             <div class="lg:col-span-5 bg-white rounded-3xl border-2 border-indigo-300 shadow-sm p-5 sm:p-6 space-y-4">
                 <div class="border-b border-slate-100 pb-3">
-                    <h3 class="text-base sm:text-lg font-extrabold text-indigo-900 bengali">💻 কম্পিউটার থেকে স্বাস্থ্য কার্ড আপলোড</h3>
-                    <p class="text-xs text-slate-500 bengali">আয়ুষ্মান বা মুখ্যমন্ত্রী স্বাস্থ্যবীমা কার্ডের ছবি (JPG/PNG) বা PDF আপলোড করুন</p>
+                    <h3 class="text-base sm:text-lg font-extrabold text-indigo-900 bengali">💻 কম্পিউটার থেকে আয়ুষ্মান কার্ড আপলোড</h3>
+                    <p class="text-xs text-slate-500 bengali">কাস্টমারের মোবাইল নম্বর দিয়ে কার্ডের ছবি (JPG/PNG) বা PDF আপলোড করুন</p>
                 </div>
 
                 <form id="pc-upload-card-form" class="space-y-3.5">
@@ -296,20 +215,11 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">যোজনার নাম (Card Scheme)</label>
-                        <select id="pc-card-scheme"
-                                class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none bengali">
-                            <option value="আয়ুষ্মান ভারত কার্ড">আয়ুষ্মান ভারত কার্ড</option>
-                            <option value="মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা কার্ড">মুখ্যমন্ত্রী স্বাস্থ্যবীমা যোজনা কার্ড</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কম্পিউটার থেকে কার্ডের ছবি বা PDF বেছে নিন *</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 bengali">কম্পিউটার থেকে কার্ডের ছবি বা PDF বেছে নিন (একাধিক ফাইল সিলেক্ট করতে পারবেন) *</label>
                         <label for="pc-card-file" class="flex flex-col items-center justify-center border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 rounded-2xl p-5 cursor-pointer text-center transition">
-                            <span class="text-3xl mb-1">📄</span>
-                            <span id="pc-file-label" class="text-xs font-bold text-indigo-700 bengali">এখানে ক্লিক করে ফাইল সিলেক্ট করুন (JPG, PNG, PDF)</span>
-                            <input type="file" id="pc-card-file" accept="image/*,.pdf" class="hidden" required>
+                            <span class="text-3xl mb-1">📂</span>
+                            <span id="pc-file-label" class="text-xs font-bold text-indigo-700 bengali">এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)</span>
+                            <input type="file" id="pc-card-file" accept="image/*,.pdf" multiple class="hidden" required>
                         </label>
                     </div>
 
@@ -323,10 +233,10 @@
             <!-- RIGHT: Customer Enquiries & Uploaded Cards List (7 Columns) -->
             <div class="lg:col-span-7 space-y-5">
 
-                <!-- Incoming Enquiries & PVC Orders List -->
+                <!-- Incoming ₹10 Enquiries List -->
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                        <h3 class="text-base font-extrabold text-slate-900 bengali">📥 কাস্টমারদের এনকোয়ারি (₹১০) ও PVC অর্ডার (₹৭০)</h3>
+                        <h3 class="text-base font-extrabold text-slate-900 bengali">📥 কাস্টমারদের ₹১০ এনকোয়ারি তালিকা</h3>
                         <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full bengali">ক্লিক করে নম্বর বসান</span>
                     </div>
                     <div id="enquiries-list-box" class="space-y-2.5 max-h-60 overflow-y-auto"></div>
@@ -335,7 +245,7 @@
                 <!-- Already Uploaded Ready Cards -->
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                        <h3 class="text-base font-extrabold text-slate-900 bengali">✅ আপলোড করা রেডি স্বাস্থ্য কার্ডসমূহ</h3>
+                        <h3 class="text-base font-extrabold text-slate-900 bengali">✅ আপলোড করা রেডি আয়ুষ্মান কার্ডসমূহ</h3>
                     </div>
                     <div id="uploaded-cards-list-box" class="space-y-2.5 max-h-64 overflow-y-auto"></div>
                 </div>
@@ -345,41 +255,40 @@
     </main>
 
     <!-- ===================================================================== -->
-    <!-- UNIFIED UPI PAYMENT MODAL (₹10 HEALTH ENQUIRY / ₹70 PVC CARD ORDER)   -->
+    <!-- ₹10 UPI PAYMENT MODAL FOR CUSTOMER ENQUIRY                            -->
     <!-- ===================================================================== -->
     <div id="pay-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
             <div class="px-5 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between">
-                <h3 id="pay-modal-title" class="text-base font-bold bengali">পেমেন্ট কনফার্মেশন</h3>
+                <h3 class="text-base font-bold bengali">মাত্র ₹১০ এনকোয়ারি পেমেন্ট</h3>
                 <button onclick="closePayModal()" class="p-1 rounded-lg hover:bg-white/20">✕</button>
             </div>
 
             <div class="p-6 text-center space-y-4">
                 <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
                     <p class="text-xs text-slate-600 bengali">কাস্টমার: <strong id="modal-cust-name" class="text-slate-900"></strong> (<span id="modal-cust-mob"></span>)</p>
-                    <p id="modal-service-desc" class="text-xs font-bold text-indigo-700 mt-0.5 bengali"></p>
-                    <p class="text-2xl font-black text-emerald-700 mt-1">₹<span id="modal-pay-amount">10</span>.00</p>
+                    <p class="text-2xl font-black text-emerald-700 mt-0.5">₹10.00</p>
                 </div>
 
                 <div>
-                    <p class="text-xs font-bold text-slate-700 mb-2 bengali">PhonePe / GPay / Paytm দিয়ে QR স্ক্যান করুন</p>
+                    <p class="text-xs font-bold text-slate-700 mb-2 bengali">PhonePe / GPay / Paytm দিয়ে ₹১০ স্ক্যান করুন</p>
                     <div class="w-44 h-44 mx-auto p-3 bg-white border-2 border-dashed border-emerald-300 rounded-2xl flex items-center justify-center">
                         <div id="ayushman-qr-box"></div>
                     </div>
                     <p class="text-[11px] font-mono text-slate-500 mt-2">UPI: jeet099@ybl</p>
 
                     <div class="mt-2 flex items-center justify-center gap-2">
-                        <button type="button" onclick="saveServiceQr()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold bengali">
+                        <button type="button" onclick="saveAyushmanQr()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold bengali">
                             📥 QR সেভ করুন
                         </button>
-                        <button type="button" onclick="copyServiceUpi()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold bengali">
+                        <button type="button" onclick="copyAyushmanUpi()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold bengali">
                             📋 UPI কপি
                         </button>
                     </div>
                 </div>
 
-                <button type="button" onclick="confirmServiceOrderWhatsApp()" class="w-full py-3.5 px-6 bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-extrabold rounded-2xl text-sm shadow-md flex items-center justify-center gap-2 transition bengali">
-                    <span id="modal-confirm-btn-text">📲 পেমেন্ট সম্পন্ন ও WhatsApp-এ অর্ডার পাঠান</span>
+                <button type="button" onclick="submitEnquiryAfterPayment()" class="w-full py-3.5 px-6 bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-extrabold rounded-2xl text-sm shadow-md flex items-center justify-center gap-2 transition bengali">
+                    <span>📲 ₹১০ পেমেন্ট সম্পন্ন ও WhatsApp-এ এনকোয়ারি পাঠান</span>
                 </button>
             </div>
         </div>
@@ -390,221 +299,7 @@
 
     <script>
         // =====================================================================
-        // 1. OWNER CONFIGURATION (NARUR CYBERCAFE / SP ENTERPRISE)
-        // =====================================================================
-        const SHOP_UPI_ID = "jeet099@ybl";
-        const SHOP_WHATSAPP = "917001474151";
-
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v1/enquiries";
-        const TOPIC_CARDS = "narur_cybercafe/ayushman/v1/ready_cards";
-
-        let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
-        let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
-        let mqttClient = null;
-        let activeOrderType = "ayushman"; // "ayushman" (₹10) or "pvc" (₹70)
-
-        // =====================================================================
-        // 2. NAVIGATION & RATION CARD PLACEHOLDER HELPER
-        // =====================================================================
-        function switchView(view) {
-            const custView = document.getElementById("customer-view");
-            const pcView = document.getElementById("pc-admin-view");
-            const cBtn = document.getElementById("tab-cust-btn");
-            const pBtn = document.getElementById("tab-pc-btn");
-
-            if (view === "customer") {
-                custView.classList.remove("hidden");
-                pcView.classList.add("hidden");
-                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition bengali";
-                pBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
-            } else {
-                custView.classList.add("hidden");
-                pcView.classList.remove("hidden");
-                pBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition bengali";
-                cBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali";
-                renderAdminTables();
-            }
-            if (window.lucide) lucide.createIcons();
-        }
-
-        function updateIdPlaceholder() {
-            const cat = document.getElementById("enq-ration-cat").value;
-            const labelEl = document.getElementById("enq-id-label");
-            const inputEl = document.getElementById("enq-id-num");
-            if (cat === "Aadhaar Only") {
-                labelEl.textContent = "১২ সংখ্যার আধার নম্বর *";
-                inputEl.placeholder = "যেমন: 1234 5678 9012";
-            } else {
-                labelEl.textContent = `${cat} রেশন কার্ড নম্বর *`;
-                inputEl.placeholder = `${cat} রেশন কার্ড নম্বর লিখুন`;
-            }
-        }
-
-        // =====================================================================
-        // 3. UNIFIED PAYMENT MODAL (₹10 HEALTH ENQUIRY / ₹70 PVC CARD)
-        // =====================================================================
-        function openServicePaymentModal(type) {
-            activeOrderType = type;
-            let name = "", mobile = "", desc = "", fee = 10;
-
-            if (type === "ayushman") {
-                name = document.getElementById("enq-name").value.trim();
-                mobile = document.getElementById("enq-mobile").value.trim();
-                const scheme = document.getElementById("enq-scheme-type").value;
-                const rationCat = document.getElementById("enq-ration-cat").value;
-                const idNum = document.getElementById("enq-id-num").value.trim();
-
-                if (!name) { showToast("অনুগ্রহ করে কাস্টমারের নাম লিখুন!", "error"); return; }
-                if (!mobile || mobile.length < 10) { showToast("সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন!", "error"); return; }
-                if (!idNum) { showToast("রেশন কার্ড অথবা আধার নম্বর লিখুন!", "error"); return; }
-
-                fee = 10;
-                desc = `${scheme} (${rationCat}: ${idNum})`;
-                document.getElementById("pay-modal-title").textContent = "স্বাস্থ্য কার্ড এনকোয়ারি পেমেন্ট (₹১০)";
-                document.getElementById("modal-confirm-btn-text").textContent = "📲 ₹১০ পেমেন্ট সম্পন্ন ও WhatsApp-এ এনকোয়ারি পাঠান";
-            } else {
-                name = document.getElementById("pvc-name").value.trim();
-                mobile = document.getElementById("pvc-mobile").value.trim();
-                const cardType = document.getElementById("pvc-card-type").value;
-
-                if (!name) { showToast("অনুগ্রহ করে কাস্টমারের নাম লিখুন!", "error"); return; }
-                if (!mobile || mobile.length < 10) { showToast("সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন!", "error"); return; }
-
-                fee = 70;
-                desc = `PVC স্মার্ট কার্ড প্রিন্ট: ${cardType}`;
-                document.getElementById("pay-modal-title").textContent = "PVC স্মার্ট কার্ড প্রিন্ট পেমেন্ট (₹৭০)";
-                document.getElementById("modal-confirm-btn-text").textContent = "📲 ₹৭০ পেমেন্ট সম্পন্ন ও WhatsApp-এ কার্ড পাঠান";
-            }
-
-            document.getElementById("modal-cust-name").textContent = name;
-            document.getElementById("modal-cust-mob").textContent = mobile;
-            document.getElementById("modal-service-desc").textContent = desc;
-            document.getElementById("modal-pay-amount").textContent = fee;
-
-            const qrBox = document.getElementById("ayushman-qr-box");
-            qrBox.innerHTML = "";
-            const upiUri = `upi://pay?pa=${encodeURIComponent(SHOP_UPI_ID)}&pn=${encodeURIComponent("NARUR CYBERCAFE")}&am=${fee}.00&cu=INR&tn=${encodeURIComponent(type.toUpperCase() + " " + mobile)}`;
-
-            new QRCode(qrBox, {
-                text: upiUri,
-                width: 150,
-                height: 150,
-                colorDark: "#0f172a",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.M
-            });
-
-            document.getElementById("pay-modal").classList.remove("hidden");
-        }
-
-        function closePayModal() {
-            document.getElementById("pay-modal").classList.add("hidden");
-        }
-
-        function saveServiceQr() {
-            const c = document.querySelector("#ayushman-qr-box canvas");
-            const img = document.querySelector("#ayushman-qr-box img");
-            const url = c ? c.toDataURL("image/png") : (img ? img.src : "");
-            if (!url) return;
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `NARUR_CYBERCAFE_${activeOrderType.toUpperCase()}_QR.png`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            showToast("📥 QR ছবি সেভ হয়েছে!", "success");
-        }
-
-        function copyServiceUpi() {
-            const inp = document.createElement("input");
-            inp.value = SHOP_UPI_ID;
-            document.body.appendChild(inp);
-            inp.select();
-            document.execCommand("copy");
-            document.body.removeChild(inp);
-            showToast("📋 UPI ID (jeet099@ybl) কপি হয়েছে!", "success");
-        }
-
-        function confirmServiceOrderWhatsApp() {
-            let record = null;
-            let waMsg = "";
-
-            if (activeOrderType === "ayushman") {
-                const name = document.getElementById("enq-name").value.trim();
-                const mobile = document.getElementById("enq-mobile").value.trim();
-                const scheme = document.getElementById("enq-scheme-type").value;
-                const rationCat = document.getElementById("enq-ration-cat").value;
-                const idNum = document.getElementById("enq-id-num").value.trim();
-                const village = document.getElementById("enq-village").value.trim() || "N/A";
-
-                record = {
-                    id: "enq_" + Date.now(),
-                    serviceType: "Health Enquiry (₹10)",
-                    name,
-                    mobile,
-                    idNum: `${scheme} | ${rationCat}: ${idNum}`,
-                    village,
-                    fee: 10,
-                    time: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-                };
-
-                waMsg = [
-                    `*🏥 NARUR CYBERCAFE - স্বাস্থ্য কার্ড এনকোয়ারি (₹10)*`,
-                    `----------------------------------`,
-                    `📋 *যোজনা:* ${scheme}`,
-                    `👤 *নাম:* ${name}`,
-                    `📱 *মোবাইল:* ${mobile}`,
-                    `🌾 *রেশন কার্ডের ধরন:* ${rationCat}`,
-                    `🪪 *কার্ড / আধার নং:* ${idNum}`,
-                    `📍 *ঠিকানা:* ${village}`,
-                    `💰 *এনকোয়ারি ফি:* ₹১০ (Paid)`,
-                    `----------------------------------`,
-                    `আমি ₹১০ পেমেন্ট করেছি। অনুগ্রহ করে কার্ডটি চেক করে পোর্টালে আপলোড করে দিন।`
-                ].join("\n");
-
-                document.getElementById("search-mobile-input").value = mobile;
-            } else {
-                const name = document.getElementById("pvc-name").value.trim();
-                const mobile = document.getElementById("pvc-mobile").value.trim();
-                const cardType = document.getElementById("pvc-card-type").value;
-
-                record = {
-                    id: "pvc_" + Date.now(),
-                    serviceType: "PVC Card (₹70)",
-                    name,
-                    mobile,
-                    idNum: cardType,
-                    village: "PVC Print",
-                    fee: 70,
-                    time: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-                };
-
-                waMsg = [
-                    `*🪪 NARUR CYBERCAFE - PVC SMART CARD ORDER (₹70)*`,
-                    `----------------------------------`,
-                    `👤 *কাস্টমার নাম:* ${name}`,
-                    `📱 *মোবাইল নম্বর:* ${mobile}`,
-                    `💳 *কার্ডের ধরন:* ${cardType}`,
-                    `💰 *পেমেন্ট অ্যামাউন্ট:* ₹৭০ (Paid)`,
-                    `----------------------------------`,
-                    `আমি ₹৭০ পেমেন্ট করেছি। আমার কার্ডের ছবি/PDF এখানে পাঠাচ্ছি—অনুগ্রহ করে PVC কার্ড প্রিন্ট করে দিন।`
-                ].join("\n");
-            }
-
-            enquiries.unshift(record);
-            localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
-
-            if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(TOPIC_ENQUIRIES, JSON.stringify(record), { qos: 1 });
-            }
-
-            closePayModal();
-            showToast("✅ অর্ডার সফলভাবে পাঠানো হয়েছে!", "success");
-            window.open(`https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent(waMsg)}`, "_blank");
-        }
-
-        // =====================================================================
-        // 4. CUSTOMER CARD SEARCH & DOWNLOAD
+        // 4. CUSTOMER CARD SEARCH & DOWNLOAD (SUPPORTS MULTIPLE CARDS PER MOBILE)
         // =====================================================================
         function searchCustomerCard() {
             const mobile = document.getElementById("search-mobile-input").value.trim();
@@ -615,13 +310,13 @@
                 return;
             }
 
-            const foundCard = readyCards.find(c => c.mobile === mobile);
-            if (!foundCard) {
+            const foundCards = readyCards.filter(c => c.mobile === mobile);
+            if (foundCards.length === 0) {
                 const pendingEnq = enquiries.find(e => e.mobile === mobile);
                 resultBox.innerHTML = `
-                    <div class="space-y-2 py-3">
-                        <div class="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl">⏳</div>
-                        <h4 class="text-sm font-extrabold text-slate-800 bengali">
+                    <div class="space-y-2 py-4">
+                        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
+                        <h4 class="text-sm sm:text-base font-extrabold text-slate-800 bengali">
                             ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
                         </h4>
                         <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
@@ -634,25 +329,37 @@
                 return;
             }
 
-            const isPdf = foundCard.fileType === "application/pdf" || foundCard.fileName.toLowerCase().endsWith(".pdf");
+            const cardsHtml = foundCards.map((card, idx) => {
+                const isPdf = card.fileType === "application/pdf" || card.fileName.toLowerCase().endsWith(".pdf");
+                return `
+                    <div class="bg-white border border-emerald-200 rounded-2xl p-3 space-y-2.5 shadow-2xs">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-indigo-700 bengali">কার্ড #${idx + 1}: ${escapeHtml(card.fileName)}</span>
+                            <span class="text-[11px] text-slate-400">${escapeHtml(card.uploadedAt || "")}</span>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-100 rounded-xl p-2 overflow-hidden max-h-52 flex items-center justify-center">
+                            ${isPdf
+                                ? `<div class="py-4 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">${escapeHtml(card.fileName)}</span></div>`
+                                : `<img src="${card.dataUrl}" alt="Ayushman Card ${idx + 1}" class="max-h-48 w-auto rounded-lg object-contain mx-auto">`
+                            }
+                        </div>
+                        <button type="button" onclick="downloadReadyCard('${card.id}')"
+                                class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs sm:text-sm shadow-xs flex items-center justify-center gap-2 transition bengali">
+                            <span>📥 এই কার্ডটি ডাউনলোড করুন (#${idx + 1})</span>
+                        </button>
+                    </div>
+                `;
+            }).join("");
+
             resultBox.innerHTML = `
                 <div class="w-full space-y-3 text-center">
                     <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold bengali">
-                        ✅ আপনার ${escapeHtml(foundCard.scheme || "স্বাস্থ্য কার্ড")} তৈরি আছে!
+                        ✅ এই নম্বরে মোট ${foundCards.length}টি আয়ুষ্মান কার্ড পাওয়া গেছে!
                     </div>
-                    <p class="text-sm font-extrabold text-slate-900 bengali">নাম: ${escapeHtml(foundCard.name)} (${escapeHtml(foundCard.mobile)})</p>
-
-                    <div class="bg-white border border-slate-200 rounded-2xl p-2 overflow-hidden max-h-56 flex items-center justify-center">
-                        ${isPdf
-                            ? `<div class="py-5 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">${escapeHtml(foundCard.fileName)}</span></div>`
-                            : `<img src="${foundCard.dataUrl}" alt="Health Card" class="max-h-52 w-auto rounded-xl object-contain mx-auto">`
-                        }
+                    <p class="text-sm font-extrabold text-slate-900 bengali">নাম: ${escapeHtml(foundCards[0].name)} (${escapeHtml(mobile)})</p>
+                    <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                        ${cardsHtml}
                     </div>
-
-                    <button type="button" onclick="downloadReadyCard('${foundCard.id}')"
-                            class="w-full py-3 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-sm shadow-md flex items-center justify-center gap-2 transition bengali">
-                        <span>📥 কার্ড ডাউনলোড করুন</span>
-                    </button>
                 </div>
             `;
         }
@@ -662,15 +369,15 @@
             if (!card) return;
             const a = document.createElement("a");
             a.href = card.dataUrl;
-            a.download = `Health_Card_${card.mobile}_${card.fileName}`;
+            a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            showToast("📥 কার্ড ডাউনলোড শুরু হয়েছে!", "success");
+            showToast("📥 আয়ুষ্মান কার্ড ডাউনলোড শুরু হয়েছে!", "success");
         }
 
         // =====================================================================
-        // 5. PC ADMIN UPLOAD & MANAGEMENT
+        // 5. PC ADMIN UPLOAD & MANAGEMENT (MULTIPLE FILES SUPPORT)
         // =====================================================================
         function setupPcUploadForm() {
             const fileInput = document.getElementById("pc-card-file");
@@ -678,51 +385,60 @@
             const form = document.getElementById("pc-upload-card-form");
 
             fileInput.addEventListener("change", (e) => {
-                const f = e.target.files[0];
-                if (f) fileLabel.textContent = `✓ সিলেক্ট করা হয়েছে: ${f.name}`;
+                const files = Array.from(e.target.files || []);
+                if (files.length === 1) {
+                    fileLabel.textContent = `✓ ১টি ফাইল সিলেক্ট হয়েছে: ${files[0].name}`;
+                } else if (files.length > 1) {
+                    fileLabel.textContent = `✓ মোট ${files.length}টি ফাইল সিলেক্ট করা হয়েছে (${files.map(f => f.name).join(", ")})`;
+                } else {
+                    fileLabel.textContent = "এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
+                }
             });
 
             form.addEventListener("submit", async (e) => {
                 e.preventDefault();
                 const mobile = document.getElementById("pc-cust-mobile").value.trim();
                 const name = document.getElementById("pc-cust-name").value.trim();
-                const scheme = document.getElementById("pc-card-scheme").value;
-                const file = fileInput.files[0];
+                const files = Array.from(fileInput.files || []);
 
-                if (!mobile || mobile.length < 10 || !name || !file) {
-                    showToast("সব তথ্য এবং কার্ডের ফাইল সিলেক্ট করুন!", "error");
+                if (!mobile || mobile.length < 10 || !name || files.length === 0) {
+                    showToast("সব তথ্য এবং অন্তত একটি কার্ডের ফাইল সিলেক্ট করুন!", "error");
                     return;
                 }
 
                 const btn = document.getElementById("pc-upload-btn");
                 btn.disabled = true;
-                btn.textContent = "⏳ আপলোড হচ্ছে...";
+                btn.textContent = `⏳ ${files.length}টি ফাইল আপলোড হচ্ছে...`;
 
                 try {
-                    const dataUrl = await readAndCompressFile(file);
-                    const cardObj = {
-                        id: "card_" + Date.now(),
-                        mobile,
-                        name,
-                        scheme,
-                        fileName: file.name,
-                        fileType: file.type || "application/octet-stream",
-                        dataUrl,
-                        uploadedAt: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-                    };
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        const dataUrl = await readAndCompressFile(file);
+                        const cardObj = {
+                            id: "card_" + Date.now() + "_" + i + "_" + Math.random().toString(36).substring(2, 5),
+                            mobile,
+                            name,
+                            fileName: file.name,
+                            fileType: file.type || "application/octet-stream",
+                            dataUrl,
+                            uploadedAt: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+                        };
 
-                    readyCards = readyCards.filter(c => c.mobile !== mobile);
-                    readyCards.unshift(cardObj);
-                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                        // Keep existing cards for the same mobile number so multiple cards are stored!
+                        readyCards.unshift(cardObj);
 
-                    if (mqttClient && mqttClient.connected) {
-                        mqttClient.publish(TOPIC_CARDS, JSON.stringify(cardObj), { qos: 1, retain: false });
+                        // Broadcast each card to connected devices via MQTT
+                        if (mqttClient && mqttClient.connected) {
+                            mqttClient.publish(TOPIC_CARDS, JSON.stringify(cardObj), { qos: 1, retain: false });
+                        }
                     }
 
+                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+
                     form.reset();
-                    fileLabel.textContent = "এখানে ক্লিক করে ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
+                    fileLabel.textContent = "এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
                     renderAdminTables();
-                    showToast(`✅ ${name} (${mobile})-এর কার্ড আপলোড হয়েছে!`, "success");
+                    showToast(`✅ ${name} (${mobile})-এর জন্য মোট ${files.length}টি ফাইল আপলোড হয়েছে!`, "success");
                 } catch (err) {
                     showToast("ফাইল আপলোড করতে সমস্যা হয়েছে!", "error");
                 } finally {
@@ -766,37 +482,34 @@
 
         function renderAdminTables() {
             document.getElementById("stat-total-enq").textContent = enquiries.length;
-            const totalRev = enquiries.reduce((sum, item) => sum + (Number(item.fee) || 10), 0);
-            document.getElementById("stat-total-income").textContent = totalRev;
+            document.getElementById("stat-total-income").textContent = enquiries.length * ENQUIRY_FEE;
             document.getElementById("stat-uploaded-cards").textContent = readyCards.length;
 
             const enqBox = document.getElementById("enquiries-list-box");
             if (enquiries.length === 0) {
-                enqBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো এনকোয়ারি বা PVC অর্ডার আসেনি।</p>`;
+                enqBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো ₹১০ এনকোয়ারি আসেনি।</p>`;
             } else {
                 enqBox.innerHTML = enquiries.map(e => `
                     <div onclick="fillPcForm('${escapeHtml(e.mobile)}', '${escapeHtml(e.name)}')"
                          class="cursor-pointer p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 transition flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(e.name)} • <span class="text-indigo-700 font-mono">${escapeHtml(e.mobile)}</span></p>
-                            <p class="text-[11px] text-slate-600 bengali"><strong>${escapeHtml(e.idNum)}</strong> • ${escapeHtml(e.village)}</p>
+                            <p class="text-[11px] text-slate-600 bengali">ID: <strong>${escapeHtml(e.idNum)}</strong> • ${escapeHtml(e.village)}</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg ${Number(e.fee) === 70 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"} text-[11px] font-extrabold shrink-0">
-                            ₹${e.fee || 10} Paid
-                        </span>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-extrabold shrink-0">₹10 Paid</span>
                     </div>
                 `).join("");
             }
 
             const cardsBox = document.getElementById("uploaded-cards-list-box");
             if (readyCards.length === 0) {
-                cardsBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো কার্ড আপলোড করা হয়নি।</p>`;
+                cardsBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো আয়ুষ্মান কার্ড আপলোড করা হয়নি।</p>`;
             } else {
                 cardsBox.innerHTML = readyCards.map(c => `
                     <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
-                            <p class="text-[11px] text-slate-500 truncate max-w-xs bengali">${escapeHtml(c.scheme || "স্বাস্থ্য কার্ড")} • ${escapeHtml(c.fileName)}</p>
+                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${escapeHtml(c.uploadedAt)}</p>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <button onclick="downloadReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold bengali">Download</button>
@@ -841,9 +554,8 @@
                             enquiries.unshift(data);
                             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                             renderAdminTables();
-                            showToast(`🔔 নতুন অর্ডার (₹${data.fee || 10}): ${data.name} (${data.mobile})`, "success");
+                            showToast(`🔔 নতুন ₹১০ এনকোয়ারি: ${data.name} (${data.mobile})`, "success");
                         } else if (topic === TOPIC_CARDS && data.id && !readyCards.some(c => c.id === data.id)) {
-                            readyCards = readyCards.filter(c => c.mobile !== data.mobile);
                             readyCards.unshift(data);
                             localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
                             renderAdminTables();
