@@ -243,7 +243,10 @@
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                         <h3 class="text-base font-extrabold text-slate-900 bengali">📥 কাস্টমারদের ₹১০ এনকোয়ারি তালিকা</h3>
-                        <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full bengali">ক্লিক করে নম্বর বসান</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="refreshCloudEnquiries()" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-full bengali">🔄 রিফ্রেশ</button>
+                            <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full bengali">ক্লিক করে নম্বর বসান</span>
+                        </div>
                     </div>
                     <div id="enquiries-list-box" class="space-y-2.5 max-h-60 overflow-y-auto"></div>
                 </div>
@@ -320,6 +323,7 @@
         let incomingCardChunks = {};
         let mqttClient = null;
         let activeSearchMobile = "";
+        let activePendingEnquiry = null;
 
         function normalizeMobile(num) {
             const digits = String(num || "").replace(/\D/g, "");
@@ -355,8 +359,9 @@
         // =====================================================================
         function openTenRupeePayment() {
             const name = document.getElementById("enq-name").value.trim();
-            const mobile = document.getElementById("enq-mobile").value.trim();
+            const mobile = normalizeMobile(document.getElementById("enq-mobile").value.trim());
             const idNum = document.getElementById("enq-id-num").value.trim();
+            const village = document.getElementById("enq-village").value.trim() || "N/A";
 
             if (!name) {
                 showToast("অনুগ্রহ করে কাস্টমারের নাম লিখুন!", "error");
@@ -369,6 +374,28 @@
             if (!idNum) {
                 showToast("আধার অথবা রেশন কার্ড নম্বর লিখুন!", "error");
                 return;
+            }
+
+            // Save & publish enquiry immediately when customer clicks Pay ₹10 so PC always receives it
+            const newEnq = {
+                id: "enq_" + Date.now() + "_" + mobile,
+                name,
+                mobile,
+                idNum,
+                village,
+                fee: ENQUIRY_FEE,
+                paidConfirmed: false,
+                time: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+            };
+            activePendingEnquiry = newEnq;
+
+            if (!enquiries.some(e => e.id === newEnq.id)) {
+                enquiries.unshift(newEnq);
+                localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
+                updateEnquiryBadge();
+            }
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(`${TOPIC_ENQUIRIES}/${newEnq.id}`, JSON.stringify(newEnq), { qos: 1, retain: true });
             }
 
             document.getElementById("modal-cust-name").textContent = name;
@@ -420,12 +447,12 @@
 
         function submitEnquiryAfterPayment() {
             const name = document.getElementById("enq-name").value.trim();
-            const mobile = document.getElementById("enq-mobile").value.trim();
+            const mobile = normalizeMobile(document.getElementById("enq-mobile").value.trim());
             const idNum = document.getElementById("enq-id-num").value.trim();
             const village = document.getElementById("enq-village").value.trim() || "N/A";
 
-            const newEnq = {
-                id: "enq_" + Date.now(),
+            const confirmedEnq = activePendingEnquiry || {
+                id: "enq_" + Date.now() + "_" + mobile,
                 name,
                 mobile,
                 idNum,
@@ -433,13 +460,19 @@
                 fee: ENQUIRY_FEE,
                 time: new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
             };
+            confirmedEnq.paidConfirmed = true;
 
-            enquiries.unshift(newEnq);
+            const idx = enquiries.findIndex(e => e.id === confirmedEnq.id);
+            if (idx >= 0) {
+                enquiries[idx] = confirmedEnq;
+            } else {
+                enquiries.unshift(confirmedEnq);
+            }
             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
             updateEnquiryBadge();
 
             if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(`${TOPIC_ENQUIRIES}/${newEnq.id}`, JSON.stringify(newEnq), { qos: 1, retain: true });
+                mqttClient.publish(`${TOPIC_ENQUIRIES}/${confirmedEnq.id}`, JSON.stringify(confirmedEnq), { qos: 1, retain: true });
             }
 
             closePayModal();
@@ -746,7 +779,9 @@
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(e.name)} • <span class="text-indigo-700 font-mono">${escapeHtml(e.mobile)}</span></p>
                             <p class="text-[11px] text-slate-600 bengali">ID: <strong>${escapeHtml(e.idNum)}</strong> • ${escapeHtml(e.village)} <span class="text-slate-400">(${escapeHtml(e.time || "")})</span></p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-extrabold shrink-0">₹10 Paid</span>
+                        <span class="px-2.5 py-1 rounded-lg ${e.paidConfirmed ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"} text-[11px] font-extrabold shrink-0">
+                            ${e.paidConfirmed ? "₹10 Paid ✓" : "₹10 Pending"}
+                        </span>
                     </div>
                 `).join("");
             }
@@ -781,10 +816,16 @@
             }
         }
 
-        function fillPcForm(mobile, name) {
-            document.getElementById("pc-cust-mobile").value = mobile;
-            document.getElementById("pc-cust-name").value = name;
-            showToast("কাস্টমারের নাম ও নম্বর আপলোড ফর্মে বসানো হয়েছে!", "info");
+        function refreshCloudEnquiries() {
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.unsubscribe(`${TOPIC_ENQUIRIES}/#`, () => {
+                    mqttClient.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
+                });
+                showToast("🔄 সার্ভার থেকে নতুন এনকোয়ারি চেক করা হচ্ছে...", "info");
+            } else {
+                connectLiveSync();
+                showToast("⏳ সার্ভারের সাথে পুনরায় যুক্ত হচ্ছে...", "info");
+            }
         }
 
         function deleteReadyCard(id) {
@@ -833,12 +874,17 @@
                     if (!rawStr) return; // Ignore cleared retained messages
                     try {
                         const data = JSON.parse(rawStr);
-                        if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
-                            enquiries.unshift(data);
+                        if (topic.startsWith(TOPIC_ENQUIRIES) && data.id) {
+                            const existingIndex = enquiries.findIndex(e => e.id === data.id);
+                            if (existingIndex >= 0) {
+                                enquiries[existingIndex] = data;
+                            } else {
+                                enquiries.unshift(data);
+                                showToast(`🔔 নতুন ₹১০ এনকোয়ারি: ${data.name} (${data.mobile})`, "success");
+                            }
                             enquiries.sort((a, b) => String(b.id).localeCompare(String(a.id)));
                             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                             renderAdminTables();
-                            showToast(`🔔 নতুন ₹১০ এনকোয়ারি: ${data.name} (${data.mobile})`, "success");
                         } else if (topic.startsWith(TOPIC_CARDS_BASE) && data.cardId) {
                             if (readyCards.some(c => c.id === data.cardId)) return;
 
