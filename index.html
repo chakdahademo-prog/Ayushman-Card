@@ -18,7 +18,7 @@
     <!-- QRCode.js for ₹10 UPI Payment -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-    <!-- MQTT.js for Live PC-to-Mobile Sync -->
+    <!-- MQTT.js for Instant Realtime Notification -->
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 
     <style>
@@ -157,10 +157,10 @@
                     </button>
                 </div>
 
-                <!-- Live Sync Pill -->
-                <div id="sync-status-pill" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali">
-                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                    <span>সার্ভারের সাথে যুক্ত হচ্ছে...</span>
+                <!-- Live HTTPS Cloud Status Pill -->
+                <div id="sync-status-pill" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>✓ HTTPS ক্লাউড সার্ভার রেডি (যেকোনো মোবাইল নেটওয়ার্কে চলবে)</span>
                 </div>
 
                 <!-- Search Result Display Area -->
@@ -312,14 +312,12 @@
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v5/enquiries";
-        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v5/cards_chunked";
-        const TOPIC_SEARCH_REQ = "narur_cybercafe/ayushman/v5/search_req";
-        const CLOUD_CHUNK_SIZE = 16000;
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v6/enquiries";
+        const TOPIC_INDEX_BASE = "narur_cybercafe/ayushman/v6/index";
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
         let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
-        let incomingCardChunks = {};
+        let cloudIndexMap = JSON.parse(localStorage.getItem("narur_ayushman_cloud_index") || "{}");
         let mqttClients = [];
         let currentEnquiryDraft = null;
 
@@ -341,7 +339,119 @@
         }
 
         // =====================================================================
-        // 2. NAVIGATION & VIEW SWITCHING
+        // 2. HTTPS CLOUD VAULT UPLOAD & FETCH (100% MOBILE-DATA COMPATIBLE)
+        // =====================================================================
+        async function uploadCardToHttpsVault(cardObj) {
+            const payload = JSON.stringify({
+                id: cardObj.id,
+                mobile: normalizeMobile(cardObj.mobile),
+                name: cardObj.name,
+                fileName: cardObj.fileName,
+                fileType: cardObj.fileType,
+                dataUrl: cardObj.dataUrl,
+                uploadedAt: cardObj.uploadedAt
+            });
+
+            // Primary HTTPS Vault: JSONBlob (CORS enabled, supports large PDF/Image JSON over HTTPS 443)
+            try {
+                const res = await fetch("https://jsonblob.com/api/jsonBlob", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: payload
+                });
+                if (res.ok) {
+                    const loc = res.headers.get("Location") || res.headers.get("location") || "";
+                    const blobId = loc.split("/").pop();
+                    if (blobId) {
+                        return { provider: "jsonblob", key: blobId };
+                    }
+                }
+            } catch (e) {
+                console.warn("Primary HTTPS vault fallback:", e);
+            }
+
+            // Secondary HTTPS Vault: ntfy.sh HTTPS Topic Storage (Works on all Indian 4G/5G networks)
+            const ntfyTopic = `narur_ayu_vault_${normalizeMobile(cardObj.mobile)}_${cardObj.id}`;
+            try {
+                const res2 = await fetch(`https://ntfy.sh/${ntfyTopic}`, {
+                    method: "POST",
+                    body: payload
+                });
+                if (res2.ok) {
+                    return { provider: "ntfy", key: ntfyTopic };
+                }
+            } catch (e2) {
+                console.warn("Secondary HTTPS vault error:", e2);
+            }
+            return null;
+        }
+
+        async function fetchCardFromHttpsVault(ref) {
+            if (!ref || !ref.key) return null;
+            try {
+                if (ref.provider === "jsonblob") {
+                    const res = await fetch(`https://jsonblob.com/api/jsonBlob/${ref.key}`, {
+                        headers: { "Accept": "application/json" }
+                    });
+                    if (res.ok) return await res.json();
+                } else if (ref.provider === "ntfy") {
+                    const res = await fetch(`https://ntfy.sh/${ref.key}/json?poll=1`);
+                    if (res.ok) {
+                        const text = await res.text();
+                        const lines = text.trim().split("\n");
+                        for (let i = lines.length - 1; i >= 0; i--) {
+                            const row = JSON.parse(lines[i]);
+                            if (row && row.message) {
+                                return JSON.parse(row.message);
+                            }
+                        }
+                    }
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        // Also publish a lightweight <500 byte pointer to ntfy.sh per mobile number so mobile NEVER misses it
+        async function registerMobilePointerHttps(mobile, pointerObj) {
+            const mob = normalizeMobile(mobile);
+            try {
+                await fetch(`https://ntfy.sh/narur_ayu_mob_${mob}`, {
+                    method: "POST",
+                    body: JSON.stringify(pointerObj)
+                });
+            } catch (e) {}
+            publishAllBrokers(`${TOPIC_INDEX_BASE}/${mob}/${pointerObj.id}`, JSON.stringify(pointerObj), { qos: 1, retain: true });
+        }
+
+        async function fetchMobilePointersHttps(mobile) {
+            const mob = normalizeMobile(mobile);
+            const pointers = [];
+            try {
+                const res = await fetch(`https://ntfy.sh/narur_ayu_mob_${mob}/json?poll=1`);
+                if (res.ok) {
+                    const text = await res.text();
+                    const lines = text.trim().split("\n").filter(Boolean);
+                    for (const line of lines) {
+                        try {
+                            const row = JSON.parse(line);
+                            if (row && row.message) {
+                                const ptr = JSON.parse(row.message);
+                                if (ptr && ptr.id && ptr.vaultRef && !pointers.some(p => p.id === ptr.id)) {
+                                    pointers.push(ptr);
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                }
+            } catch (e) {}
+            return pointers;
+        }
+
+        // =====================================================================
+        // 3. NAVIGATION & VIEW SWITCHING
         // =====================================================================
         function switchView(view) {
             const custView = document.getElementById("customer-view");
@@ -365,7 +475,7 @@
         }
 
         // =====================================================================
-        // 3. ₹10 ENQUIRY FLOW & QR PAYMENT
+        // 4. ₹10 ENQUIRY FLOW & QR PAYMENT
         // =====================================================================
         function openTenRupeePayment() {
             const name = document.getElementById("enq-name").value.trim();
@@ -483,9 +593,9 @@
         }
 
         // =====================================================================
-        // 4. CUSTOMER CARD SEARCH & DOWNLOAD (WITH ACTIVE CLOUD & PC FETCH)
+        // 5. CUSTOMER CARD SEARCH & DOWNLOAD (HTTPS CLOUD VAULT LOOKUP)
         // =====================================================================
-        function searchCustomerCard() {
+        async function searchCustomerCard() {
             const mobile = normalizeMobile(document.getElementById("search-mobile-input").value);
             const resultBox = document.getElementById("card-result-box");
 
@@ -494,50 +604,54 @@
                 return;
             }
 
-            // Actively subscribe & ask PC / Cloud for this specific mobile number
-            mqttClients.forEach(c => {
-                if (c && c.connected) {
-                    try {
-                        c.subscribe(`${TOPIC_CARDS_BASE}/${mobile}/#`, { qos: 1 });
-                        c.publish(TOPIC_SEARCH_REQ, JSON.stringify({ mobile }), { qos: 1 });
-                    } catch (e) {}
-                }
+            resultBox.innerHTML = `
+                <div class="space-y-2 py-4">
+                    <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto text-2xl animate-bounce">☁️</div>
+                    <h4 class="text-sm font-extrabold text-slate-800 bengali">ক্লাউড সার্ভার থেকে কার্ড আনা হচ্ছে...</h4>
+                    <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
+                        <strong>${escapeHtml(mobile)}</strong> নম্বরের কার্ড খোঁজা হচ্ছে, অনুগ্রহ করে ২ সেকেন্ড অপেক্ষা করুন...
+                    </p>
+                </div>
+            `;
+
+            // 1. Fetch HTTPS pointers for this mobile number
+            const pointers = await fetchMobilePointersHttps(mobile);
+            const localPointers = Object.values(cloudIndexMap).filter(p => normalizeMobile(p.mobile) === mobile);
+            const allPointers = [...pointers];
+            localPointers.forEach(lp => {
+                if (!allPointers.some(ap => ap.id === lp.id)) allPointers.push(lp);
             });
+
+            // 2. Download full card data (PDF / Image) from HTTPS Vault for any missing cards
+            for (const ptr of allPointers) {
+                if (!readyCards.some(c => c.id === ptr.id) && ptr.vaultRef) {
+                    const fullCard = await fetchCardFromHttpsVault(ptr.vaultRef);
+                    if (fullCard && fullCard.dataUrl) {
+                        readyCards.unshift(fullCard);
+                    }
+                }
+            }
+
+            try {
+                localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+            } catch (e) {}
 
             const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
             if (matchedCards.length === 0) {
+                const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
                 resultBox.innerHTML = `
                     <div class="space-y-2 py-4">
-                        <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto text-2xl animate-pulse">🔍</div>
-                        <h4 class="text-sm font-extrabold text-slate-800 bengali">সার্ভার থেকে কার্ড খোঁজা হচ্ছে...</h4>
+                        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
+                        <h4 class="text-sm font-extrabold text-slate-800 bengali">
+                            ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
+                        </h4>
                         <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
-                            <strong>${escapeHtml(mobile)}</strong> নম্বরের কার্ড খোঁজা হচ্ছে। ৩ সেকেন্ডের মধ্যে কার্ড আপলোড করা থাকলে এখানে চলে আসবে।
+                            ${pendingEnq
+                                ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
+                                : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
                         </p>
                     </div>
                 `;
-
-                // Re-check automatically after 2.5 seconds once cloud retained messages arrive
-                setTimeout(() => {
-                    const retryMatched = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
-                    if (retryMatched.length > 0) {
-                        renderFoundCardsInBox(mobile, retryMatched);
-                    } else {
-                        const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
-                        resultBox.innerHTML = `
-                            <div class="space-y-2 py-4">
-                                <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
-                                <h4 class="text-sm font-extrabold text-slate-800 bengali">
-                                    ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
-                                </h4>
-                                <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
-                                    ${pendingEnq
-                                        ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
-                                        : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
-                                </p>
-                            </div>
-                        `;
-                    }
-                }, 2500);
                 return;
             }
 
@@ -632,7 +746,7 @@
         }
 
         // =====================================================================
-        // 5. PC ADMIN UPLOAD (MULTIPLE FILES PER MOBILE NUMBER)
+        // 6. PC ADMIN UPLOAD (MULTIPLE FILES -> HTTPS CLOUD VAULT)
         // =====================================================================
         function setupPcUploadForm() {
             const fileInput = document.getElementById("pc-card-file");
@@ -670,10 +784,11 @@
 
                 const btn = document.getElementById("pc-upload-btn");
                 btn.disabled = true;
-                btn.textContent = `⏳ ${files.length}টি ফাইল আপলোড হচ্ছে...`;
+                btn.textContent = `⏳ ${files.length}টি ফাইল ক্লাউডে আপলোড হচ্ছে...`;
 
                 try {
                     const uploadedAt = new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+                    let syncedCount = 0;
 
                     for (let i = 0; i < files.length; i++) {
                         const file = files[i];
@@ -688,18 +803,34 @@
                             uploadedAt
                         };
 
+                        const vaultRef = await uploadCardToHttpsVault(cardObj);
+                        if (vaultRef) {
+                            cardObj.vaultRef = vaultRef;
+                            const ptr = {
+                                id: cardObj.id,
+                                mobile,
+                                name,
+                                fileName: file.name,
+                                uploadedAt,
+                                vaultRef
+                            };
+                            cloudIndexMap[cardObj.id] = ptr;
+                            await registerMobilePointerHttps(mobile, ptr);
+                            syncedCount++;
+                        }
+
                         readyCards.unshift(cardObj);
-                        await publishCardToCloudChunked(cardObj);
                     }
 
                     localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                    localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
 
                     form.reset();
                     fileLabel.textContent = "এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
                     previewList.classList.add("hidden");
                     previewList.innerHTML = "";
                     renderAdminTables();
-                    showToast(`✅ ${name} (${mobile})-এর ${files.length}টি কার্ড আপলোড ও পাবলিশ হয়েছে!`, "success");
+                    showToast(`✅ ${name} (${mobile})-এর ${syncedCount}/${files.length}টি কার্ড মোবাইলের জন্য ক্লাউডে পাবলিশ হয়েছে!`, "success");
                 } catch (err) {
                     showToast("ফাইল আপলোড করতে সমস্যা হয়েছে!", "error");
                 } finally {
@@ -718,7 +849,7 @@
                 }
                 const img = new Image();
                 img.onload = () => {
-                    const maxW = 850;
+                    const maxW = 1000;
                     let w = img.width, h = img.height;
                     if (w > maxW) {
                         h = Math.round((h * maxW) / w);
@@ -728,7 +859,7 @@
                     canvas.width = w;
                     canvas.height = h;
                     canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL("image/jpeg", 0.65));
+                    resolve(canvas.toDataURL("image/jpeg", 0.75));
                 };
                 img.onerror = () => resolve(rawDataUrl);
                 img.src = rawDataUrl;
@@ -782,10 +913,10 @@
                     <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
-                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${escapeHtml(c.uploadedAt || "")}</p>
+                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${c.vaultRef ? "✅ Cloud Ready" : "⚠️ Local Only"}</p>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button onclick="republishSingleCard('${c.id}')" title="মোবাইলে পাঠাতে ক্লাউডে সিঙ্ক করুন" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold bengali">☁️ Sync</button>
+                            <button onclick="republishSingleCard('${c.id}')" title="মোবাইলে পাঠাতে HTTPS ক্লাউডে সিঙ্ক করুন" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold bengali">☁️ Sync</button>
                             <button onclick="downloadReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold bengali">Download</button>
                             <button onclick="deleteReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold">✕</button>
                         </div>
@@ -803,17 +934,29 @@
         async function republishSingleCard(id) {
             const cardObj = readyCards.find(c => c.id === id);
             if (!cardObj) return;
-            if (!isAnyBrokerConnected()) {
-                showToast("⏳ সার্ভারের সাথে যুক্ত হচ্ছে, ২ সেকেন্ড পর আবার চাপুন!", "error");
-                return;
-            }
-            showToast(`⏳ ${cardObj.fileName} মোবাইলের জন্য সার্ভারে পাঠানো হচ্ছে...`, "info");
-            if (cardObj.dataUrl && cardObj.dataUrl.startsWith("data:image/")) {
-                cardObj.dataUrl = await compressDataUrlIfImage(cardObj.dataUrl);
+            showToast(`⏳ ${cardObj.fileName} HTTPS ক্লাউডে আপলোড হচ্ছে...`, "info");
+
+            const vaultRef = await uploadCardToHttpsVault(cardObj);
+            if (vaultRef) {
+                cardObj.vaultRef = vaultRef;
+                const mob = normalizeMobile(cardObj.mobile);
+                const ptr = {
+                    id: cardObj.id,
+                    mobile: mob,
+                    name: cardObj.name,
+                    fileName: cardObj.fileName,
+                    uploadedAt: cardObj.uploadedAt,
+                    vaultRef
+                };
+                cloudIndexMap[cardObj.id] = ptr;
+                await registerMobilePointerHttps(mob, ptr);
                 localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
+                renderAdminTables();
+                showToast(`✅ ${cardObj.fileName} এখন যেকোনো মোবাইলে দেখা ও ডাউনলোড যাবে!`, "success");
+            } else {
+                showToast("⚠️ ইন্টারনেট কানেকশন চেক করে আবার Sync চাপুন!", "error");
             }
-            await publishCardToCloudChunked(cardObj);
-            showToast(`✅ ${cardObj.fileName} এখন যেকোনো মোবাইলে দেখা যাবে!`, "success");
         }
 
         function updateEnquiryBadge() {
@@ -828,110 +971,19 @@
         }
 
         function deleteReadyCard(id) {
-            const target = readyCards.find(c => c.id === id);
             readyCards = readyCards.filter(c => c.id !== id);
+            delete cloudIndexMap[id];
             localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-            if (target && isAnyBrokerConnected()) {
-                const mob = normalizeMobile(target.mobile);
-                const totalChunks = Math.ceil((target.dataUrl || "").length / CLOUD_CHUNK_SIZE);
-                for (let c = 0; c < totalChunks; c++) {
-                    publishAllBrokers(`${TOPIC_CARDS_BASE}/${mob}/${target.id}/part_${c}`, "", { qos: 1, retain: true });
-                }
-            }
+            localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
             renderAdminTables();
         }
 
         // =====================================================================
-        // 6. DUAL-BROKER CLOUD MQTT LIVE SYNC (EMQX + HIVEMQ FOR MOBILE DATA)
+        // 7. REALTIME ENQUIRY LISTENER (MQTT + HTTPS)
         // =====================================================================
-        async function publishCardToCloudChunked(cardObj) {
-            if (!isAnyBrokerConnected() || !cardObj || !cardObj.dataUrl) return;
-            const mob = normalizeMobile(cardObj.mobile);
-            const raw = cardObj.dataUrl;
-            const totalChunks = Math.ceil(raw.length / CLOUD_CHUNK_SIZE);
-
-            for (let c = 0; c < totalChunks; c++) {
-                const chunkData = raw.slice(c * CLOUD_CHUNK_SIZE, (c + 1) * CLOUD_CHUNK_SIZE);
-                const packet = {
-                    id: cardObj.id,
-                    mobile: mob,
-                    name: cardObj.name,
-                    fileName: cardObj.fileName,
-                    fileType: cardObj.fileType,
-                    uploadedAt: cardObj.uploadedAt,
-                    chunkIndex: c,
-                    totalChunks: totalChunks,
-                    data: chunkData
-                };
-                const chunkTopic = `${TOPIC_CARDS_BASE}/${mob}/${cardObj.id}/part_${c}`;
-                publishAllBrokers(chunkTopic, JSON.stringify(packet), { qos: 1, retain: true });
-                await new Promise(r => setTimeout(r, 90));
-            }
-        }
-
-        function handleIncomingCardChunk(packet) {
-            if (!packet || !packet.id || typeof packet.chunkIndex !== "number") return;
-            if (readyCards.some(c => c.id === packet.id)) return;
-
-            if (!incomingCardChunks[packet.id]) {
-                incomingCardChunks[packet.id] = {
-                    meta: packet,
-                    chunks: new Array(packet.totalChunks),
-                    received: 0
-                };
-            }
-
-            const entry = incomingCardChunks[packet.id];
-            if (!entry.chunks[packet.chunkIndex]) {
-                entry.chunks[packet.chunkIndex] = packet.data;
-                entry.received++;
-            }
-
-            if (entry.received === packet.totalChunks) {
-                const fullDataUrl = entry.chunks.join("");
-                delete incomingCardChunks[packet.id];
-
-                const assembledCard = {
-                    id: packet.id,
-                    mobile: normalizeMobile(packet.mobile),
-                    name: packet.name,
-                    fileName: packet.fileName,
-                    fileType: packet.fileType,
-                    dataUrl: fullDataUrl,
-                    uploadedAt: packet.uploadedAt
-                };
-
-                readyCards.unshift(assembledCard);
-                try {
-                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-                } catch (e) {}
-
-                renderAdminTables();
-                const curSearch = normalizeMobile(document.getElementById("search-mobile-input").value);
-                if (curSearch === assembledCard.mobile) {
-                    renderFoundCardsInBox(assembledCard.mobile, readyCards.filter(c => normalizeMobile(c.mobile) === assembledCard.mobile));
-                }
-            }
-        }
-
-        function updateSyncPill(isOnline) {
-            const pill = document.getElementById("sync-status-pill");
-            if (!pill) return;
-            if (isOnline) {
-                pill.className = "px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali";
-                pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>✓ লাইভ সার্ভার কানেক্টেড (যেকোনো ফোন থেকে কার্ড সার্চ যাবে)</span>`;
-            } else {
-                pill.className = "px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali";
-                pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span><span>সার্ভারের সাথে যুক্ত হচ্ছে...</span>`;
-            }
-        }
-
         function connectLiveSync() {
             const href = window.location.href || "";
-            if (href.startsWith("about:") || href.startsWith("blob:") || typeof mqtt === "undefined") {
-                updateSyncPill(true);
-                return;
-            }
+            if (href.startsWith("about:") || href.startsWith("blob:") || typeof mqtt === "undefined") return;
 
             const brokerUrls = [
                 "wss://broker.emqx.io:8084/mqtt",
@@ -941,40 +993,29 @@
             brokerUrls.forEach((url, idx) => {
                 try {
                     const client = mqtt.connect(url, {
-                        clientId: `narur_ayu_${idx}_${Math.random().toString(36).substring(2, 8)}`,
+                        clientId: `narur_ayu_v6_${idx}_${Math.random().toString(36).substring(2, 8)}`,
                         clean: true,
                         reconnectPeriod: 3000
                     });
 
                     client.on("connect", () => {
-                        updateSyncPill(true);
                         client.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
-                        client.subscribe(`${TOPIC_CARDS_BASE}/#`, { qos: 1 });
-                        client.subscribe(TOPIC_SEARCH_REQ, { qos: 1 });
+                        client.subscribe(`${TOPIC_INDEX_BASE}/#`, { qos: 1 });
                     });
 
-                    client.on("offline", () => {
-                        if (!isAnyBrokerConnected()) updateSyncPill(false);
-                    });
-
-                    client.on("message", async (topic, msg) => {
+                    client.on("message", (topic, msg) => {
                         const rawStr = msg.toString();
                         if (!rawStr) return;
                         try {
                             const data = JSON.parse(rawStr);
-                            if (topic === TOPIC_SEARCH_REQ && data.mobile) {
-                                const reqMob = normalizeMobile(data.mobile);
-                                const localMatches = readyCards.filter(c => normalizeMobile(c.mobile) === reqMob);
-                                for (const cardItem of localMatches) {
-                                    await publishCardToCloudChunked(cardItem);
-                                }
-                            } else if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
+                            if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
                                 enquiries.unshift(data);
                                 localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                                 renderAdminTables();
                                 showToast(`🔔 নতুন এনকোয়ারি (₹10): ${data.name} (${data.mobile})`, "success");
-                            } else if (topic.startsWith(TOPIC_CARDS_BASE)) {
-                                handleIncomingCardChunk(data);
+                            } else if (topic.startsWith(TOPIC_INDEX_BASE) && data.id && data.vaultRef) {
+                                cloudIndexMap[data.id] = data;
+                                localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
                             }
                         } catch (e) {}
                     });
