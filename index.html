@@ -759,6 +759,17 @@
                     <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
+                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${escapeHtml(c.uploadedAt || "")}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="downloadReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold bengali">Download</button>
+                            <button onclick="deleteReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold">✕</button>
+                        </div>
+                    </div>
+                `).join("");
+            }
+        }
+
         function updateEnquiryBadge() {
             const badgeEl = document.getElementById("pc-enq-badge");
             if (!badgeEl) return;
