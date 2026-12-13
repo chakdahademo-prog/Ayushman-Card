@@ -21,6 +21,9 @@
     <!-- MQTT.js for Instant Realtime Notification -->
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 
+    <!-- pdf-lib for Adding Official Watermark to PDF Cards -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
     <style>
         body {
             font-family: 'Inter', 'Hind Siliguri', sans-serif;
@@ -302,7 +305,7 @@
 
     <script>
         // =====================================================================
-        // 1. OWNER CONFIGURATION & GLOBAL STATE (NARUR CYBERCAFE / SP ENTERPRISE)
+        // 1. OWNER CONFIGURATION & GLOBAL STATE
         // =====================================================================
         const SHOP_UPI_ID = "jeet099@ybl";
         const SHOP_WHATSAPP = "917001474151";
@@ -312,17 +315,138 @@
         const TOPIC_CARDS = "narur_cybercafe/ayushman/v8/ready_cards";
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
-        let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]").map(c => {
-            // Strip any legacy tmpfiles URLs so ads can never open
-            if (c.fileUrl) delete c.fileUrl;
-            return c;
-        });
+        let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
         let mqttClients = [];
         let currentEnquiryDraft = null;
 
         function normalizeMobile(raw) {
-            const digits = String(raw || "").replace(/\D/g, "");
-            return digits.length >= 10 ? digits.slice(-10) : digits;
+            return String(raw || "").replace(/\D/g, "").slice(-10);
+        }
+
+        // =====================================================================
+        // 2. 100% AD-FREE CLOUD STORAGE & WATERMARK ENGINE
+        // =====================================================================
+        const WATERMARK_BRAND = "NARUR CYBERCAFE / Sp Enterprise";
+
+        function dataUrlToBlob(dataUrl) {
+            const parts = dataUrl.split(",");
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+            const raw = atob(parts[1]);
+            const uInt8Array = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; ++i) {
+                uInt8Array[i] = raw.charCodeAt(i);
+            }
+            return new Blob([uInt8Array], { type: mime });
+        }
+
+        function applyWatermarkToImageDataUrl(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement("canvas");
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext("2d");
+
+                    // Draw original card image
+                    ctx.drawImage(img, 0, 0);
+
+                    // Draw subtle diagonal repeated watermarks
+                    ctx.save();
+                    const fontSize = Math.max(16, Math.round(canvas.width / 26));
+                    ctx.font = `800 ${fontSize}px Inter, sans-serif`;
+                    ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+                    ctx.textAlign = "center";
+
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.rotate((-28 * Math.PI) / 180);
+
+                    const stepX = fontSize * 15;
+                    const stepY = fontSize * 6;
+                    for (let y = -canvas.height; y <= canvas.height; y += stepY) {
+                        for (let x = -canvas.width; x <= canvas.width; x += stepX) {
+                            ctx.fillText(WATERMARK_BRAND, x, y);
+                        }
+                    }
+                    ctx.restore();
+
+                    // Draw bottom verification strip
+                    const barH = Math.max(24, Math.round(canvas.height * 0.04));
+                    ctx.fillStyle = "rgba(5, 150, 105, 0.88)";
+                    ctx.fillRect(0, canvas.height - barH, canvas.width, barH);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = `700 ${Math.max(11, Math.round(barH * 0.52))}px Inter, sans-serif`;
+                    ctx.textAlign = "center";
+                    ctx.fillText(`Verified & Delivered by ${WATERMARK_BRAND}`, canvas.width / 2, canvas.height - barH * 0.32);
+
+                    resolve(canvas.toDataURL("image/jpeg", 0.90));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        async function applyWatermarkToCardBlob(card, rawBlob) {
+            const isPdf = card.fileType === "application/pdf" || (card.fileName && card.fileName.toLowerCase().endsWith(".pdf"));
+
+            // Case 1: Image Card (JPG/PNG/WEBP)
+            if (!isPdf && rawBlob.type.startsWith("image/")) {
+                const reader = new FileReader();
+                const base64 = await new Promise((res) => {
+                    reader.onload = () => res(reader.result);
+                    reader.onerror = () => res("");
+                    reader.readAsDataURL(rawBlob);
+                });
+                if (base64) {
+                    const watermarkedDataUrl = await applyWatermarkToImageDataUrl(base64);
+                    return dataUrlToBlob(watermarkedDataUrl);
+                }
+                return rawBlob;
+            }
+
+            // Case 2: PDF Card (using pdf-lib)
+            if (isPdf && typeof PDFLib !== "undefined") {
+                try {
+                    const arrayBuf = await rawBlob.arrayBuffer();
+                    const pdfDoc = await PDFLib.PDFDocument.load(arrayBuf);
+                    const font = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+                    const pages = pdfDoc.getPages();
+
+                    pages.forEach((page) => {
+                        const { width, height } = page.getSize();
+                        const fontSize = Math.max(14, Math.round(width / 28));
+
+                        // Diagonal watermark across the PDF page
+                        page.drawText(WATERMARK_BRAND, {
+                            x: width * 0.14,
+                            y: height * 0.45,
+                            size: fontSize,
+                            font: font,
+                            color: PDFLib.rgb(0.05, 0.45, 0.35),
+                            opacity: 0.22,
+                            rotate: PDFLib.degrees(25)
+                        });
+
+                        // Footer verification stamp
+                        page.drawText(`Issued via ${WATERMARK_BRAND}`, {
+                            x: 24,
+                            y: 14,
+                            size: 9,
+                            font: font,
+                            color: PDFLib.rgb(0.02, 0.59, 0.41),
+                            opacity: 0.85
+                        });
+                    });
+
+                    const pdfBytes = await pdfDoc.save();
+                    return new Blob([pdfBytes], { type: "application/pdf" });
+                } catch (e) {
+                    console.warn("PDF watermark fallback:", e);
+                }
+            }
+
+            return rawBlob;
         }
 
         function publishAllBrokers(topic, payload, options = { qos: 1, retain: true }) {
@@ -761,37 +885,32 @@
                 } catch (e) {}
             }
 
+            let rawBlob = null;
             if (card.dataUrl) {
-                const blob = dataUrlToBlob(card.dataUrl);
-                const blobUrl = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = blobUrl;
-                a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
-                showToast("✅ সরাসরি ফোনে ডাউনলোড সম্পন্ন (No Ads)!", "success");
+                rawBlob = dataUrlToBlob(card.dataUrl);
+            } else if (card.directRawUrl) {
+                try {
+                    const r = await fetch(card.directRawUrl);
+                    rawBlob = await r.blob();
+                } catch (e) {}
+            }
+
+            if (!rawBlob) {
+                showToast("⚠️ দয়া করে PC থেকে কার্ডটি আবার Sync করুন!", "error");
                 return;
             }
 
-            if (card.directRawUrl) {
-                try {
-                    const r = await fetch(card.directRawUrl);
-                    const b = await r.blob();
-                    const bUrl = URL.createObjectURL(b);
-                    const a = document.createElement("a");
-                    a.href = bUrl;
-                    a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(bUrl), 15000);
-                    showToast("✅ সরাসরি ফোনে ডাউনলোড সম্পন্ন!", "success");
-                } catch (e) {
-                    showToast("⚠️ দয়া করে PC থেকে কার্ডটি আবার Sync করুন!", "error");
-                }
-            }
+            showToast("🛡️ ওয়াটারমার্কসহ কার্ড প্রস্তুত হচ্ছে...", "info");
+            const finalBlob = await applyWatermarkToCardBlob(card, rawBlob);
+            const blobUrl = URL.createObjectURL(finalBlob);
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+            showToast("✅ ওয়াটারমার্কসহ ফোনে ডাউনলোড সম্পন্ন!", "success");
         }
 
         async function openCardFullPreview(cardId) {
@@ -809,21 +928,23 @@
                 } catch (e) {}
             }
 
-            let blobUrl = "";
+            let rawBlob = null;
             if (card.dataUrl) {
-                blobUrl = URL.createObjectURL(dataUrlToBlob(card.dataUrl));
+                rawBlob = dataUrlToBlob(card.dataUrl);
             } else if (card.directRawUrl) {
                 try {
                     const r = await fetch(card.directRawUrl);
-                    const b = await r.blob();
-                    blobUrl = URL.createObjectURL(b);
+                    rawBlob = await r.blob();
                 } catch (e) {}
             }
 
-            if (!blobUrl) {
+            if (!rawBlob) {
                 showToast("⚠️ দয়া করে PC থেকে কার্ডটি আবার Sync করুন!", "error");
                 return;
             }
+
+            const finalBlob = await applyWatermarkToCardBlob(card, rawBlob);
+            const blobUrl = URL.createObjectURL(finalBlob);
 
             const modal = document.getElementById("inapp-card-viewer-modal");
             const titleEl = document.getElementById("inapp-viewer-title");
