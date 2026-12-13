@@ -802,23 +802,89 @@
             const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile && (c.dataUrl || c.vaultUrl || c.directRawUrl));
             if (matchedCards.length === 0) {
                 const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
+                const custGreeting = pendingEnq ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>!` : `মোবাইল নম্বর: <strong>${escapeHtml(mobile)}</strong>`;
                 resultBox.innerHTML = `
-                    <div class="space-y-2 py-4">
-                        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
-                        <h4 class="text-sm font-extrabold text-slate-800 bengali">
-                            ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
-                        </h4>
-                        <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
-                            ${pendingEnq
-                                ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
-                                : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
-                        </p>
+                    <div class="w-full bg-gradient-to-br from-slate-900 via-teal-950 to-amber-950 border-2 border-amber-400 rounded-2xl p-5 text-center space-y-3 shadow-lg text-white">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider bengali">
+                            ⏳ NARUR CYBERCAFE / Sp Enterprise
+                        </div>
+                        <div class="w-14 h-14 rounded-2xl bg-white/10 border border-amber-300/60 text-amber-300 flex items-center justify-center mx-auto text-3xl animate-pulse">
+                            🕒
+                        </div>
+                        <div class="space-y-1">
+                            <h4 class="text-base sm:text-xl font-extrabold text-amber-300 bengali">
+                                আপনার কার্ড এখনও প্রসেসিং আছে, একটু অপেক্ষা করুন!
+                            </h4>
+                            <p class="text-xs text-slate-200 max-w-sm mx-auto leading-relaxed bengali">
+                                ${custGreeting} আমাদের অফিস থেকে আপনার আয়ুষ্মান কার্ডটি যাচাই ও আপলোড করার কাজ চলছে। কিছুক্ষণ পর আবার এই নম্বরে চেক করুন।
+                            </p>
+                        </div>
+                        <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+                            <button type="button" onclick="searchCustomerCard()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs transition bengali">
+                                🔄 আবার চেক করুন
+                            </button>
+                            <button type="button" onclick="downloadProcessingBannerJpg()" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/30 font-extrabold text-xs transition bengali">
+                                🖼️ স্ট্যাটাস ব্যানার (JPG)
+                            </button>
+                            <a href="https://wa.me/${SHOP_WHATSAPP}?text=${encodeURIComponent(`নমস্কার NARUR CYBERCAFE, আমার মোবাইল নম্বর ${mobile}-এর আয়ুষ্মান কার্ডের স্ট্যাটাস জানতে চাই।`)}" target="_blank" rel="noopener noreferrer"
+                               class="px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-extrabold text-xs transition bengali">
+                                📲 WhatsApp-এ জিজ্ঞাসা করুন
+                            </a>
+                        </div>
                     </div>
                 `;
                 return;
             }
 
             renderFoundCardsInBox(mobile, matchedCards);
+        }
+
+        function downloadProcessingBannerJpg() {
+            const canvas = document.createElement("canvas");
+            canvas.width = 1200;
+            canvas.height = 675;
+            const ctx = canvas.getContext("2d");
+
+            const grad = ctx.createLinearGradient(0, 0, 1200, 675);
+            grad.addColorStop(0, "#0f172a");
+            grad.addColorStop(0.55, "#115e59");
+            grad.addColorStop(1, "#451a03");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1200, 675);
+
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 14;
+            ctx.strokeRect(14, 14, 1172, 647);
+
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "900 54px Inter, sans-serif";
+            ctx.fillText("NARUR CYBERCAFE", 600, 145);
+
+            ctx.fillStyle = "#fcd34d";
+            ctx.font = "700 28px Inter, sans-serif";
+            ctx.fillText("Sp Enterprise", 600, 190);
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
+            ctx.strokeStyle = "#fcd34d";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(110, 245, 980, 300, 34);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#fcd34d";
+            ctx.font = "800 52px Hind Siliguri, sans-serif";
+            ctx.fillText("আপনার কার্ড এখনও প্রসেসিং আছে,", 600, 370);
+            ctx.fillText("একটু অপেক্ষা করুন", 600, 450);
+
+            const link = document.createElement("a");
+            link.download = "NARUR_CYBERCAFE_PROCESSING_BANNER.jpg";
+            link.href = canvas.toDataURL("image/jpeg", 0.95);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("✅ স্ট্যাটাস ব্যানার (JPG) ডাউনলোড হয়েছে!", "success");
         }
 
         function renderFoundCardsInBox(mobile, matchedCards) {
