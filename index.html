@@ -157,10 +157,10 @@
                     </button>
                 </div>
 
-                <!-- Live HTTPS Cloud Status Pill -->
+                <!-- Live Status Pill -->
                 <div id="sync-status-pill" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 bengali">
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>✓ HTTPS ক্লাউড সার্ভার রেডি (যেকোনো মোবাইল নেটওয়ার্কে চলবে)</span>
+                    <span>✓ ডাইরেক্ট ফাইল সার্ভার রেডি (যেকোনো মোবাইলে ডাউনলোড হবে)</span>
                 </div>
 
                 <!-- Search Result Display Area -->
@@ -312,12 +312,11 @@
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v6/enquiries";
-        const TOPIC_INDEX_BASE = "narur_cybercafe/ayushman/v6/index";
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v7/enquiries";
+        const TOPIC_CARDS = "narur_cybercafe/ayushman/v7/cards";
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
         let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
-        let cloudIndexMap = JSON.parse(localStorage.getItem("narur_ayushman_cloud_index") || "{}");
         let mqttClients = [];
         let currentEnquiryDraft = null;
 
@@ -326,11 +325,7 @@
             return digits.length >= 10 ? digits.slice(-10) : digits;
         }
 
-        function isAnyBrokerConnected() {
-            return mqttClients.some(c => c && c.connected);
-        }
-
-        function publishAllBrokers(topic, payloadStr, options = { qos: 1, retain: false }) {
+        function publishAllBrokers(topic, payloadStr, options = { qos: 1, retain: true }) {
             mqttClients.forEach(c => {
                 if (c && c.connected) {
                     try { c.publish(topic, payloadStr, options); } catch (e) {}
@@ -339,98 +334,86 @@
         }
 
         // =====================================================================
-        // 2. HTTPS CLOUD VAULT UPLOAD & FETCH (100% MOBILE-DATA COMPATIBLE)
+        // 2. REAL BINARY FILE UPLOADER (TMPFILES.ORG & FILE.IO DIRECT HTTPS)
         // =====================================================================
-        async function uploadCardToHttpsVault(cardObj) {
-            const payload = JSON.stringify({
-                id: cardObj.id,
-                mobile: normalizeMobile(cardObj.mobile),
-                name: cardObj.name,
-                fileName: cardObj.fileName,
-                fileType: cardObj.fileType,
-                dataUrl: cardObj.dataUrl,
-                uploadedAt: cardObj.uploadedAt
-            });
+        function dataUrlToBlob(dataUrl) {
+            const parts = dataUrl.split(",");
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+            const raw = atob(parts[1]);
+            const uInt8Array = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; ++i) {
+                uInt8Array[i] = raw.charCodeAt(i);
+            }
+            return new Blob([uInt8Array], { type: mime });
+        }
 
-            // Primary HTTPS Vault: JSONBlob (CORS enabled, supports large PDF/Image JSON over HTTPS 443)
+        async function uploadBinaryFileToCloud(blobOrFile, fileName) {
+            // Engine 1: tmpfiles.org HTTPS Direct File Hosting (CORS enabled, returns direct HTTPS download URL)
             try {
-                const res = await fetch("https://jsonblob.com/api/jsonBlob", {
+                const fd = new FormData();
+                fd.append("file", blobOrFile, fileName);
+                const res = await fetch("https://tmpfiles.org/api/v1/upload", {
                     method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Accept": "application/json"
-                    },
-                    body: payload
+                    body: fd
                 });
                 if (res.ok) {
-                    const loc = res.headers.get("Location") || res.headers.get("location") || "";
-                    const blobId = loc.split("/").pop();
-                    if (blobId) {
-                        return { provider: "jsonblob", key: blobId };
+                    const json = await res.json();
+                    if (json && json.status === "success" && json.data && json.data.url) {
+                        // Convert https://tmpfiles.org/12345/card.pdf -> https://tmpfiles.org/dl/12345/card.pdf
+                        const directUrl = json.data.url.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+                        return directUrl;
                     }
                 }
             } catch (e) {
-                console.warn("Primary HTTPS vault fallback:", e);
+                console.warn("tmpfiles upload fallback:", e);
             }
 
-            // Secondary HTTPS Vault: ntfy.sh HTTPS Topic Storage (Works on all Indian 4G/5G networks)
-            const ntfyTopic = `narur_ayu_vault_${normalizeMobile(cardObj.mobile)}_${cardObj.id}`;
+            // Engine 2: file.io HTTPS Direct File Hosting
             try {
-                const res2 = await fetch(`https://ntfy.sh/${ntfyTopic}`, {
+                const fd2 = new FormData();
+                fd2.append("file", blobOrFile, fileName);
+                const res2 = await fetch("https://file.io/?expires=1w", {
                     method: "POST",
-                    body: payload
+                    body: fd2
                 });
                 if (res2.ok) {
-                    return { provider: "ntfy", key: ntfyTopic };
-                }
-            } catch (e2) {
-                console.warn("Secondary HTTPS vault error:", e2);
-            }
-            return null;
-        }
-
-        async function fetchCardFromHttpsVault(ref) {
-            if (!ref || !ref.key) return null;
-            try {
-                if (ref.provider === "jsonblob") {
-                    const res = await fetch(`https://jsonblob.com/api/jsonBlob/${ref.key}`, {
-                        headers: { "Accept": "application/json" }
-                    });
-                    if (res.ok) return await res.json();
-                } else if (ref.provider === "ntfy") {
-                    const res = await fetch(`https://ntfy.sh/${ref.key}/json?poll=1`);
-                    if (res.ok) {
-                        const text = await res.text();
-                        const lines = text.trim().split("\n");
-                        for (let i = lines.length - 1; i >= 0; i--) {
-                            const row = JSON.parse(lines[i]);
-                            if (row && row.message) {
-                                return JSON.parse(row.message);
-                            }
-                        }
+                    const json2 = await res2.json();
+                    if (json2 && json2.success && json2.link) {
+                        return json2.link;
                     }
                 }
-            } catch (e) {}
+            } catch (e2) {
+                console.warn("file.io upload fallback:", e2);
+            }
+
             return null;
         }
 
-        // Also publish a lightweight <500 byte pointer to ntfy.sh per mobile number so mobile NEVER misses it
-        async function registerMobilePointerHttps(mobile, pointerObj) {
-            const mob = normalizeMobile(mobile);
+        // Publish lightweight (<400 bytes) metadata + direct HTTPS fileUrl to BOTH ntfy.sh & MQTT
+        async function publishLightweightCardRecord(cardMeta) {
+            const mob = normalizeMobile(cardMeta.mobile);
+            const tinyJson = JSON.stringify(cardMeta);
+
+            // 1. Store on ntfy.sh per-mobile topic (tiny <400 bytes, NEVER blocked)
             try {
-                await fetch(`https://ntfy.sh/narur_ayu_mob_${mob}`, {
+                await fetch(`https://ntfy.sh/narur_ayu_v7_${mob}`, {
                     method: "POST",
-                    body: JSON.stringify(pointerObj)
+                    body: tinyJson
                 });
             } catch (e) {}
-            publishAllBrokers(`${TOPIC_INDEX_BASE}/${mob}/${pointerObj.id}`, JSON.stringify(pointerObj), { qos: 1, retain: true });
+
+            // 2. Store on MQTT Retained topic (tiny <400 bytes, instant delivery)
+            publishAllBrokers(`${TOPIC_CARDS}/${mob}/${cardMeta.id}`, tinyJson, { qos: 1, retain: true });
         }
 
-        async function fetchMobilePointersHttps(mobile) {
+        async function fetchCloudCardRecordsForMobile(mobile) {
             const mob = normalizeMobile(mobile);
-            const pointers = [];
+            const foundList = [];
+
+            // Fetch from ntfy.sh HTTPS endpoint
             try {
-                const res = await fetch(`https://ntfy.sh/narur_ayu_mob_${mob}/json?poll=1`);
+                const res = await fetch(`https://ntfy.sh/narur_ayu_v7_${mob}/json?poll=1`);
                 if (res.ok) {
                     const text = await res.text();
                     const lines = text.trim().split("\n").filter(Boolean);
@@ -438,16 +421,17 @@
                         try {
                             const row = JSON.parse(line);
                             if (row && row.message) {
-                                const ptr = JSON.parse(row.message);
-                                if (ptr && ptr.id && ptr.vaultRef && !pointers.some(p => p.id === ptr.id)) {
-                                    pointers.push(ptr);
+                                const rec = JSON.parse(row.message);
+                                if (rec && rec.id && rec.fileUrl && !foundList.some(x => x.id === rec.id)) {
+                                    foundList.push(rec);
                                 }
                             }
                         } catch (e) {}
                     }
                 }
             } catch (e) {}
-            return pointers;
+
+            return foundList;
         }
 
         // =====================================================================
@@ -593,7 +577,7 @@
         }
 
         // =====================================================================
-        // 5. CUSTOMER CARD SEARCH & DOWNLOAD (HTTPS CLOUD VAULT LOOKUP)
+        // 5. CUSTOMER CARD SEARCH & DIRECT DOWNLOAD (MOBILE & PC)
         // =====================================================================
         async function searchCustomerCard() {
             const mobile = normalizeMobile(document.getElementById("search-mobile-input").value);
@@ -606,37 +590,30 @@
 
             resultBox.innerHTML = `
                 <div class="space-y-2 py-4">
-                    <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto text-2xl animate-bounce">☁️</div>
-                    <h4 class="text-sm font-extrabold text-slate-800 bengali">ক্লাউড সার্ভার থেকে কার্ড আনা হচ্ছে...</h4>
+                    <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto text-2xl animate-bounce">🔍</div>
+                    <h4 class="text-sm font-extrabold text-slate-800 bengali">আপনার কার্ড খোঁজা হচ্ছে...</h4>
                     <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
-                        <strong>${escapeHtml(mobile)}</strong> নম্বরের কার্ড খোঁজা হচ্ছে, অনুগ্রহ করে ২ সেকেন্ড অপেক্ষা করুন...
+                        <strong>${escapeHtml(mobile)}</strong> নম্বরের কার্ড চেক করা হচ্ছে...
                     </p>
                 </div>
             `;
 
-            // 1. Fetch HTTPS pointers for this mobile number
-            const pointers = await fetchMobilePointersHttps(mobile);
-            const localPointers = Object.values(cloudIndexMap).filter(p => normalizeMobile(p.mobile) === mobile);
-            const allPointers = [...pointers];
-            localPointers.forEach(lp => {
-                if (!allPointers.some(ap => ap.id === lp.id)) allPointers.push(lp);
-            });
-
-            // 2. Download full card data (PDF / Image) from HTTPS Vault for any missing cards
-            for (const ptr of allPointers) {
-                if (!readyCards.some(c => c.id === ptr.id) && ptr.vaultRef) {
-                    const fullCard = await fetchCardFromHttpsVault(ptr.vaultRef);
-                    if (fullCard && fullCard.dataUrl) {
-                        readyCards.unshift(fullCard);
-                    }
+            // Fetch latest records from HTTPS cloud
+            const cloudRecords = await fetchCloudCardRecordsForMobile(mobile);
+            cloudRecords.forEach(rec => {
+                const existingIdx = readyCards.findIndex(c => c.id === rec.id);
+                if (existingIdx >= 0) {
+                    readyCards[existingIdx] = { ...readyCards[existingIdx], ...rec };
+                } else {
+                    readyCards.unshift(rec);
                 }
-            }
+            });
 
             try {
                 localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
             } catch (e) {}
 
-            const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
+            const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile && (c.fileUrl || c.dataUrl));
             if (matchedCards.length === 0) {
                 const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
                 resultBox.innerHTML = `
@@ -661,7 +638,8 @@
         function renderFoundCardsInBox(mobile, matchedCards) {
             const resultBox = document.getElementById("card-result-box");
             const cardsHtml = matchedCards.map((card, idx) => {
-                const isPdf = card.fileType === "application/pdf" || card.fileName.toLowerCase().endsWith(".pdf");
+                const isPdf = (card.fileType && card.fileType === "application/pdf") || card.fileName.toLowerCase().endsWith(".pdf");
+                const previewSrc = card.dataUrl || card.fileUrl;
                 return `
                     <div class="bg-white border border-emerald-200 rounded-2xl p-3 space-y-2.5 shadow-xs">
                         <div class="flex items-center justify-between text-xs">
@@ -671,7 +649,7 @@
                         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 overflow-hidden max-h-52 flex items-center justify-center">
                             ${isPdf
                                 ? `<div class="py-4 text-center"><span class="text-4xl block mb-1">📕</span><span class="text-xs font-bold text-slate-700">${escapeHtml(card.fileName)}</span></div>`
-                                : `<img src="${card.dataUrl}" alt="Ayushman Card ${idx + 1}" class="max-h-48 w-auto rounded-lg object-contain mx-auto">`
+                                : `<img src="${escapeHtml(previewSrc)}" alt="Ayushman Card ${idx + 1}" class="max-h-48 w-auto rounded-lg object-contain mx-auto">`
                             }
                         </div>
                         <div class="grid grid-cols-2 gap-2">
@@ -701,52 +679,51 @@
             `;
         }
 
-        function dataUrlToBlob(dataUrl) {
-            const parts = dataUrl.split(",");
-            const mimeMatch = parts[0].match(/:(.*?);/);
-            const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
-            const raw = atob(parts[1]);
-            const uInt8Array = new Uint8Array(raw.length);
-            for (let i = 0; i < raw.length; ++i) {
-                uInt8Array[i] = raw.charCodeAt(i);
-            }
-            return new Blob([uInt8Array], { type: mime });
-        }
-
         function downloadReadyCard(cardId) {
             const card = readyCards.find(c => c.id === cardId);
-            if (!card || !card.dataUrl) return;
-            try {
-                const blob = dataUrlToBlob(card.dataUrl);
-                const blobUrl = URL.createObjectURL(blob);
+            if (!card) return;
+
+            if (card.dataUrl) {
+                try {
+                    const blob = dataUrlToBlob(card.dataUrl);
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = blobUrl;
+                    a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+                    showToast("📥 কার্ড ডাউনলোড শুরু হয়েছে!", "success");
+                    return;
+                } catch (e) {}
+            }
+
+            if (card.fileUrl) {
                 const a = document.createElement("a");
-                a.href = blobUrl;
+                a.href = card.fileUrl;
                 a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+                a.target = "_blank";
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
-                showToast("📥 কার্ড ডাউনলোড শুরু হয়েছে! ফোনের Downloads চেক করুন।", "success");
-            } catch (e) {
-                const a = document.createElement("a");
-                a.href = card.dataUrl;
-                a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
+                showToast("📥 কার্ড ডাউনলোড হচ্ছে...", "success");
             }
         }
 
         function openCardFullPreview(cardId) {
             const card = readyCards.find(c => c.id === cardId);
-            if (!card || !card.dataUrl) return;
-            const blob = dataUrlToBlob(card.dataUrl);
-            const blobUrl = URL.createObjectURL(blob);
-            window.open(blobUrl, "_blank");
+            if (!card) return;
+            if (card.fileUrl) {
+                window.open(card.fileUrl, "_blank");
+            } else if (card.dataUrl) {
+                const blob = dataUrlToBlob(card.dataUrl);
+                window.open(URL.createObjectURL(blob), "_blank");
+            }
         }
 
         // =====================================================================
-        // 6. PC ADMIN UPLOAD (MULTIPLE FILES -> HTTPS CLOUD VAULT)
+        // 6. PC ADMIN UPLOAD (MULTIPLE FILES -> DIRECT FILE SERVER + WHATSAPP)
         // =====================================================================
         function setupPcUploadForm() {
             const fileInput = document.getElementById("pc-card-file");
@@ -788,49 +765,55 @@
 
                 try {
                     const uploadedAt = new Date().toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-                    let syncedCount = 0;
+                    let cloudSuccess = 0;
 
                     for (let i = 0; i < files.length; i++) {
                         const file = files[i];
-                        const dataUrl = await readAndCompressFile(file);
+                        const fileUrl = await uploadBinaryFileToCloud(file, file.name);
+                        const localDataUrl = await readLocalDataUrl(file);
+
                         const cardObj = {
                             id: `card_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`,
                             mobile,
                             name,
                             fileName: file.name,
                             fileType: file.type || "application/octet-stream",
-                            dataUrl,
+                            fileUrl: fileUrl || "",
+                            dataUrl: localDataUrl,
                             uploadedAt
                         };
 
-                        const vaultRef = await uploadCardToHttpsVault(cardObj);
-                        if (vaultRef) {
-                            cardObj.vaultRef = vaultRef;
-                            const ptr = {
+                        if (fileUrl) {
+                            await publishLightweightCardRecord({
                                 id: cardObj.id,
                                 mobile,
                                 name,
                                 fileName: file.name,
-                                uploadedAt,
-                                vaultRef
-                            };
-                            cloudIndexMap[cardObj.id] = ptr;
-                            await registerMobilePointerHttps(mobile, ptr);
-                            syncedCount++;
+                                fileType: cardObj.fileType,
+                                fileUrl,
+                                uploadedAt
+                            });
+                            cloudSuccess++;
                         }
 
                         readyCards.unshift(cardObj);
                     }
 
-                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-                    localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
+                    try {
+                        localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                    } catch (e) {}
 
                     form.reset();
                     fileLabel.textContent = "এখানে ক্লিক করে এক বা একাধিক ফাইল সিলেক্ট করুন (JPG, PNG, PDF)";
                     previewList.classList.add("hidden");
                     previewList.innerHTML = "";
                     renderAdminTables();
-                    showToast(`✅ ${name} (${mobile})-এর ${syncedCount}/${files.length}টি কার্ড মোবাইলের জন্য ক্লাউডে পাবলিশ হয়েছে!`, "success");
+
+                    if (cloudSuccess > 0) {
+                        showToast(`✅ ${name} (${mobile})-এর ${cloudSuccess}টি কার্ড মোবাইলের জন্য রেডি!`, "success");
+                    } else {
+                        showToast("⚠️ ফাইল সার্ভারে আপলোড হয়নি, কার্ডের পাশের Sync বাটনে চাপুন!", "error");
+                    }
                 } catch (err) {
                     showToast("ফাইল আপলোড করতে সমস্যা হয়েছে!", "error");
                 } finally {
@@ -841,44 +824,11 @@
             });
         }
 
-        function compressDataUrlIfImage(rawDataUrl) {
+        function readLocalDataUrl(file) {
             return new Promise((resolve) => {
-                if (!rawDataUrl || !rawDataUrl.startsWith("data:image/")) {
-                    resolve(rawDataUrl);
-                    return;
-                }
-                const img = new Image();
-                img.onload = () => {
-                    const maxW = 1000;
-                    let w = img.width, h = img.height;
-                    if (w > maxW) {
-                        h = Math.round((h * maxW) / w);
-                        w = maxW;
-                    }
-                    const canvas = document.createElement("canvas");
-                    canvas.width = w;
-                    canvas.height = h;
-                    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL("image/jpeg", 0.75));
-                };
-                img.onerror = () => resolve(rawDataUrl);
-                img.src = rawDataUrl;
-            });
-        }
-
-        function readAndCompressFile(file) {
-            return new Promise((resolve, reject) => {
                 const reader = new FileReader();
-                reader.onerror = reject;
-                reader.onload = async () => {
-                    const raw = reader.result;
-                    if (file.type && file.type.startsWith("image/")) {
-                        const compressed = await compressDataUrlIfImage(raw);
-                        resolve(compressed);
-                    } else {
-                        resolve(raw);
-                    }
-                };
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => resolve("");
                 reader.readAsDataURL(file);
             });
         }
@@ -910,13 +860,14 @@
                 cardsBox.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bengali">এখনও কোনো কার্ড আপলোড করা হয়নি।</p>`;
             } else {
                 cardsBox.innerHTML = readyCards.map(c => `
-                    <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-2">
-                        <div>
+                    <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0">
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
-                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${c.vaultRef ? "✅ Cloud Ready" : "⚠️ Local Only"}</p>
+                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${c.fileUrl ? "✅ Mobile Live" : "⚠️ Needs Sync"}</p>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="republishSingleCard('${c.id}')" title="মোবাইলে পাঠাতে HTTPS ক্লাউডে সিঙ্ক করুন" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold bengali">☁️ Sync</button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="republishSingleCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold bengali">☁️ Sync</button>
+                            ${c.fileUrl ? `<button onclick="sendCardLinkWhatsApp('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-[#25D366] text-slate-950 text-xs font-extrabold bengali">📲 WA</button>` : ""}
                             <button onclick="downloadReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold bengali">Download</button>
                             <button onclick="deleteReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold">✕</button>
                         </div>
@@ -933,30 +884,52 @@
 
         async function republishSingleCard(id) {
             const cardObj = readyCards.find(c => c.id === id);
-            if (!cardObj) return;
-            showToast(`⏳ ${cardObj.fileName} HTTPS ক্লাউডে আপলোড হচ্ছে...`, "info");
+            if (!cardObj || !cardObj.dataUrl) {
+                showToast("এই ফাইলটি পুনরায় সিলেক্ট করে আপলোড করুন!", "error");
+                return;
+            }
+            showToast(`⏳ ${cardObj.fileName} ফাইল সার্ভারে পাঠানো হচ্ছে...`, "info");
 
-            const vaultRef = await uploadCardToHttpsVault(cardObj);
-            if (vaultRef) {
-                cardObj.vaultRef = vaultRef;
+            const blob = dataUrlToBlob(cardObj.dataUrl);
+            const fileUrl = await uploadBinaryFileToCloud(blob, cardObj.fileName);
+
+            if (fileUrl) {
+                cardObj.fileUrl = fileUrl;
                 const mob = normalizeMobile(cardObj.mobile);
-                const ptr = {
+                await publishLightweightCardRecord({
                     id: cardObj.id,
                     mobile: mob,
                     name: cardObj.name,
                     fileName: cardObj.fileName,
-                    uploadedAt: cardObj.uploadedAt,
-                    vaultRef
-                };
-                cloudIndexMap[cardObj.id] = ptr;
-                await registerMobilePointerHttps(mob, ptr);
-                localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-                localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
+                    fileType: cardObj.fileType,
+                    fileUrl,
+                    uploadedAt: cardObj.uploadedAt
+                });
+                try {
+                    localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+                } catch (e) {}
                 renderAdminTables();
                 showToast(`✅ ${cardObj.fileName} এখন যেকোনো মোবাইলে দেখা ও ডাউনলোড যাবে!`, "success");
             } else {
-                showToast("⚠️ ইন্টারনেট কানেকশন চেক করে আবার Sync চাপুন!", "error");
+                showToast("⚠️ ফাইল সার্ভারে কানেক্ট হয়নি, আবার চেষ্টা করুন!", "error");
             }
+        }
+
+        function sendCardLinkWhatsApp(id) {
+            const cardObj = readyCards.find(c => c.id === id);
+            if (!cardObj || !cardObj.fileUrl) return;
+            const mob = normalizeMobile(cardObj.mobile);
+            const msg = [
+                `🏥 *NARUR CYBERCAFE / Sp Enterprise*`,
+                `নমস্কার *${cardObj.name}*, আপনার আয়ুষ্মান কার্ড তৈরি হয়ে গেছে!`,
+                ``,
+                `📥 *সরাসরি ডাউনলোড লিঙ্ক:*`,
+                `${cardObj.fileUrl}`,
+                ``,
+                `অথবা আমাদের পোর্টালে গিয়ে আপনার মোবাইল নম্বর (${mob}) দিয়ে ডাউনলোড করুন:`,
+                `https://chakdahademo-prog.github.io/Ayushman-Card/`
+            ].join("\n");
+            window.open(`https://wa.me/91${mob}?text=${encodeURIComponent(msg)}`, "_blank");
         }
 
         function updateEnquiryBadge() {
@@ -972,14 +945,12 @@
 
         function deleteReadyCard(id) {
             readyCards = readyCards.filter(c => c.id !== id);
-            delete cloudIndexMap[id];
             localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-            localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
             renderAdminTables();
         }
 
         // =====================================================================
-        // 7. REALTIME ENQUIRY LISTENER (MQTT + HTTPS)
+        // 7. REALTIME ENQUIRY & CARD LISTENER (MQTT)
         // =====================================================================
         function connectLiveSync() {
             const href = window.location.href || "";
@@ -993,14 +964,14 @@
             brokerUrls.forEach((url, idx) => {
                 try {
                     const client = mqtt.connect(url, {
-                        clientId: `narur_ayu_v6_${idx}_${Math.random().toString(36).substring(2, 8)}`,
+                        clientId: `narur_ayu_v7_${idx}_${Math.random().toString(36).substring(2, 8)}`,
                         clean: true,
                         reconnectPeriod: 3000
                     });
 
                     client.on("connect", () => {
                         client.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
-                        client.subscribe(`${TOPIC_INDEX_BASE}/#`, { qos: 1 });
+                        client.subscribe(`${TOPIC_CARDS}/#`, { qos: 1 });
                     });
 
                     client.on("message", (topic, msg) => {
@@ -1013,9 +984,14 @@
                                 localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                                 renderAdminTables();
                                 showToast(`🔔 নতুন এনকোয়ারি (₹10): ${data.name} (${data.mobile})`, "success");
-                            } else if (topic.startsWith(TOPIC_INDEX_BASE) && data.id && data.vaultRef) {
-                                cloudIndexMap[data.id] = data;
-                                localStorage.setItem("narur_ayushman_cloud_index", JSON.stringify(cloudIndexMap));
+                            } else if (topic.startsWith(TOPIC_CARDS) && data.id && data.fileUrl) {
+                                const idxExisting = readyCards.findIndex(c => c.id === data.id);
+                                if (idxExisting >= 0) {
+                                    readyCards[idxExisting] = { ...readyCards[idxExisting], ...data };
+                                } else {
+                                    readyCards.unshift(data);
+                                }
+                                try { localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards)); } catch (e) {}
                             }
                         } catch (e) {}
                     });
