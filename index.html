@@ -60,6 +60,7 @@
                 <button id="tab-pc-btn" onclick="switchView('pc')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition bengali">
                     <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-indigo-600"></i>
                     <span>PC কার্ড আপলোড</span>
+                    <span id="pc-enq-badge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">0</span>
                 </button>
             </div>
         </div>
@@ -310,7 +311,7 @@
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v3/enquiries";
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v4/enquiries";
         const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v3/cards_chunked";
         const CLOUD_CHUNK_SIZE = 20000; // 20KB per retained packet so broker never drops large PDFs/Images
 
@@ -435,9 +436,10 @@
 
             enquiries.unshift(newEnq);
             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
+            updateEnquiryBadge();
 
             if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(TOPIC_ENQUIRIES, JSON.stringify(newEnq), { qos: 1 });
+                mqttClient.publish(`${TOPIC_ENQUIRIES}/${newEnq.id}`, JSON.stringify(newEnq), { qos: 1, retain: true });
             }
 
             closePayModal();
@@ -731,6 +733,7 @@
             document.getElementById("stat-total-enq").textContent = enquiries.length;
             document.getElementById("stat-total-income").textContent = enquiries.length * ENQUIRY_FEE;
             document.getElementById("stat-uploaded-cards").textContent = readyCards.length;
+            updateEnquiryBadge();
 
             const enqBox = document.getElementById("enquiries-list-box");
             if (enquiries.length === 0) {
@@ -741,7 +744,7 @@
                          class="cursor-pointer p-3 rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 transition flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(e.name)} • <span class="text-indigo-700 font-mono">${escapeHtml(e.mobile)}</span></p>
-                            <p class="text-[11px] text-slate-600 bengali">ID: <strong>${escapeHtml(e.idNum)}</strong> • ${escapeHtml(e.village)}</p>
+                            <p class="text-[11px] text-slate-600 bengali">ID: <strong>${escapeHtml(e.idNum)}</strong> • ${escapeHtml(e.village)} <span class="text-slate-400">(${escapeHtml(e.time || "")})</span></p>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-extrabold shrink-0">₹10 Paid</span>
                     </div>
@@ -756,14 +759,14 @@
                     <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs sm:text-sm font-extrabold text-slate-900 bengali">${escapeHtml(c.name)} (<span class="font-mono text-emerald-700">${escapeHtml(c.mobile)}</span>)</p>
-                            <p class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.fileName)} • ${escapeHtml(c.uploadedAt)}</p>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="downloadReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold bengali">Download</button>
-                            <button onclick="deleteReadyCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-600 text-xs font-bold">✕</button>
-                        </div>
-                    </div>
-                `).join("");
+        function updateEnquiryBadge() {
+            const badgeEl = document.getElementById("pc-enq-badge");
+            if (!badgeEl) return;
+            if (enquiries.length > 0) {
+                badgeEl.textContent = enquiries.length;
+                badgeEl.classList.remove("hidden");
+            } else {
+                badgeEl.classList.add("hidden");
             }
         }
 
@@ -808,7 +811,7 @@
                         badge.className = "flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 bengali";
                         badge.innerHTML = `<span>✓ লাইভ সার্ভার কানেক্টেড (যেকোনো ফোন থেকে কার্ড সার্চ করা যাবে)</span>`;
                     }
-                    mqttClient.subscribe(TOPIC_ENQUIRIES, { qos: 1 });
+                    mqttClient.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
                     mqttClient.subscribe(`${TOPIC_CARDS_BASE}/#`, { qos: 1 });
                     if (activeSearchMobile) {
                         mqttClient.subscribe(`${TOPIC_CARDS_BASE}/${activeSearchMobile}/#`, { qos: 1 });
@@ -819,8 +822,9 @@
                     if (!rawStr) return; // Ignore cleared retained messages
                     try {
                         const data = JSON.parse(rawStr);
-                        if (topic === TOPIC_ENQUIRIES && data.id && !enquiries.some(e => e.id === data.id)) {
+                        if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
                             enquiries.unshift(data);
+                            enquiries.sort((a, b) => String(b.id).localeCompare(String(a.id)));
                             localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                             renderAdminTables();
                             showToast(`🔔 নতুন ₹১০ এনকোয়ারি: ${data.name} (${data.mobile})`, "success");
