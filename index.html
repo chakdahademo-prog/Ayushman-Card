@@ -533,16 +533,59 @@
             `;
         }
 
+        function base64DataUrlToBlob(dataUrl) {
+            const parts = String(dataUrl || "").split(",");
+            if (parts.length < 2) return null;
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+            const byteStr = atob(parts[1]);
+            const ab = new ArrayBuffer(byteStr.length);
+            const ia = new Uint8Array(ab);
+            for (let i = 0; i < byteStr.length; i++) {
+                ia[i] = byteStr.charCodeAt(i);
+            }
+            return new Blob([ab], { type: mime });
+        }
+
         function downloadReadyCard(cardId) {
             const card = readyCards.find(c => c.id === cardId);
-            if (!card) return;
-            const a = document.createElement("a");
-            a.href = card.dataUrl;
-            a.download = `Ayushman_Card_${card.mobile}_${card.fileName}`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            showToast("📥 আয়ুষ্মান কার্ড ডাউনলোড শুরু হয়েছে!", "success");
+            if (!card || !card.dataUrl) {
+                showToast("ফাইলটি পাওয়া যায়নি, আবার খুঁজুন!", "error");
+                return;
+            }
+            const cleanName = `Ayushman_Card_${card.mobile}_${card.fileName}`;
+            try {
+                const blob = base64DataUrlToBlob(card.dataUrl);
+                if (blob) {
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.style.display = "none";
+                    a.href = blobUrl;
+                    a.download = cleanName;
+                    document.body.appendChild(a);
+                    a.click();
+                    setTimeout(() => {
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(blobUrl);
+                    }, 2500);
+                    showToast("📥 মোবাইলে কার্ড ডাউনলোড শুরু হয়েছে!", "success");
+                    return;
+                }
+            } catch (err) {
+                console.warn("Blob download fallback:", err);
+            }
+
+            // Fallback direct open in new tab if inside in-app browser
+            const win = window.open();
+            if (win) {
+                win.document.write(`<iframe src="${card.dataUrl}" frameborder="0" style="border:0;width:100%;height:100vh;" allowfullscreen></iframe>`);
+            } else {
+                const a = document.createElement("a");
+                a.href = card.dataUrl;
+                a.download = cleanName;
+                a.click();
+            }
+            showToast("📥 কার্ড ওপেন/ডাউনলোড হয়েছে!", "success");
         }
 
         // =====================================================================
