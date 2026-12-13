@@ -345,21 +345,6 @@
             });
         }
 
-        // =====================================================================
-        // 2. 100% AD-FREE CLOUD STORAGE (NO TMPFILES / NO POPUP ADS EVER)
-        // =====================================================================
-        function dataUrlToBlob(dataUrl) {
-            const parts = dataUrl.split(",");
-            const mimeMatch = parts[0].match(/:(.*?);/);
-            const mime = mimeMatch ? mimeMatch[1] : "application/octet-stream";
-            const raw = atob(parts[1]);
-            const uInt8Array = new Uint8Array(raw.length);
-            for (let i = 0; i < raw.length; ++i) {
-                uInt8Array[i] = raw.charCodeAt(i);
-            }
-            return new Blob([uInt8Array], { type: mime });
-        }
-
         function optimizeImageForCloud(file) {
             return new Promise((resolve) => {
                 const reader = new FileReader();
