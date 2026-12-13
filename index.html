@@ -312,19 +312,32 @@
         const SHOP_WHATSAPP = "917001474151";
         const ENQUIRY_FEE = 10;
 
-        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v4/enquiries";
-        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v4/cards_chunked";
-        const CLOUD_CHUNK_SIZE = 12000;
+        const TOPIC_ENQUIRIES = "narur_cybercafe/ayushman/v5/enquiries";
+        const TOPIC_CARDS_BASE = "narur_cybercafe/ayushman/v5/cards_chunked";
+        const TOPIC_SEARCH_REQ = "narur_cybercafe/ayushman/v5/search_req";
+        const CLOUD_CHUNK_SIZE = 16000;
 
         let enquiries = JSON.parse(localStorage.getItem("narur_ayushman_enquiries") || "[]");
         let readyCards = JSON.parse(localStorage.getItem("narur_ayushman_cards") || "[]");
         let incomingCardChunks = {};
-        let mqttClient = null;
+        let mqttClients = [];
         let currentEnquiryDraft = null;
 
         function normalizeMobile(raw) {
             const digits = String(raw || "").replace(/\D/g, "");
             return digits.length >= 10 ? digits.slice(-10) : digits;
+        }
+
+        function isAnyBrokerConnected() {
+            return mqttClients.some(c => c && c.connected);
+        }
+
+        function publishAllBrokers(topic, payloadStr, options = { qos: 1, retain: false }) {
+            mqttClients.forEach(c => {
+                if (c && c.connected) {
+                    try { c.publish(topic, payloadStr, options); } catch (e) {}
+                }
+            });
         }
 
         // =====================================================================
@@ -378,9 +391,7 @@
                 enquiries.unshift(currentEnquiryDraft);
                 localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
                 updateEnquiryBadge();
-                if (mqttClient && mqttClient.connected) {
-                    mqttClient.publish(`${TOPIC_ENQUIRIES}/${currentEnquiryDraft.id}`, JSON.stringify(currentEnquiryDraft), { qos: 1, retain: true });
-                }
+                publishAllBrokers(`${TOPIC_ENQUIRIES}/${currentEnquiryDraft.id}`, JSON.stringify(currentEnquiryDraft), { qos: 1, retain: true });
             }
 
             document.getElementById("modal-cust-name").textContent = name;
@@ -451,10 +462,7 @@
                 localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
             }
             updateEnquiryBadge();
-
-            if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(`${TOPIC_ENQUIRIES}/${enquiryRecord.id}`, JSON.stringify(enquiryRecord), { qos: 1, retain: true });
-            }
+            publishAllBrokers(`${TOPIC_ENQUIRIES}/${enquiryRecord.id}`, JSON.stringify(enquiryRecord), { qos: 1, retain: true });
 
             const waMsg = [
                 `*🏥 NARUR CYBERCAFE - AYUSHMAN ENQUIRY (₹10)*`,
@@ -475,7 +483,7 @@
         }
 
         // =====================================================================
-        // 4. CUSTOMER CARD SEARCH & DOWNLOAD (SUPPORTS MULTIPLE CARDS PER NUMBER)
+        // 4. CUSTOMER CARD SEARCH & DOWNLOAD (WITH ACTIVE CLOUD & PC FETCH)
         // =====================================================================
         function searchCustomerCard() {
             const mobile = normalizeMobile(document.getElementById("search-mobile-input").value);
@@ -486,25 +494,58 @@
                 return;
             }
 
+            // Actively subscribe & ask PC / Cloud for this specific mobile number
+            mqttClients.forEach(c => {
+                if (c && c.connected) {
+                    try {
+                        c.subscribe(`${TOPIC_CARDS_BASE}/${mobile}/#`, { qos: 1 });
+                        c.publish(TOPIC_SEARCH_REQ, JSON.stringify({ mobile }), { qos: 1 });
+                    } catch (e) {}
+                }
+            });
+
             const matchedCards = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
             if (matchedCards.length === 0) {
-                const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
                 resultBox.innerHTML = `
                     <div class="space-y-2 py-4">
-                        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
-                        <h4 class="text-sm font-extrabold text-slate-800 bengali">
-                            ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
-                        </h4>
+                        <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto text-2xl animate-pulse">🔍</div>
+                        <h4 class="text-sm font-extrabold text-slate-800 bengali">সার্ভার থেকে কার্ড খোঁজা হচ্ছে...</h4>
                         <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
-                            ${pendingEnq
-                                ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
-                                : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
+                            <strong>${escapeHtml(mobile)}</strong> নম্বরের কার্ড খোঁজা হচ্ছে। ৩ সেকেন্ডের মধ্যে কার্ড আপলোড করা থাকলে এখানে চলে আসবে।
                         </p>
                     </div>
                 `;
+
+                // Re-check automatically after 2.5 seconds once cloud retained messages arrive
+                setTimeout(() => {
+                    const retryMatched = readyCards.filter(c => normalizeMobile(c.mobile) === mobile);
+                    if (retryMatched.length > 0) {
+                        renderFoundCardsInBox(mobile, retryMatched);
+                    } else {
+                        const pendingEnq = enquiries.find(e => normalizeMobile(e.mobile) === mobile);
+                        resultBox.innerHTML = `
+                            <div class="space-y-2 py-4">
+                                <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl">⏳</div>
+                                <h4 class="text-sm font-extrabold text-slate-800 bengali">
+                                    ${pendingEnq ? "আপনার এনকোয়ারি প্রসেসিং চলছে..." : "এই নম্বরে এখনও কোনো কার্ড আপলোড হয়নি"}
+                                </h4>
+                                <p class="text-xs text-slate-500 max-w-xs mx-auto bengali">
+                                    ${pendingEnq
+                                        ? `স্বাগতম <strong>${escapeHtml(pendingEnq.name)}</strong>! আমাদের অফিস থেকে কার্ডটি চেক করে আপলোড করা হলেই এখান থেকে ডাউনলোড করতে পারবেন।`
+                                        : "বামদিকের ফর্ম থেকে মাত্র ₹১০ দিয়ে এনকোয়ারি পাঠান, অথবা কিছুক্ষণ পর আবার চেক করুন।"}
+                                </p>
+                            </div>
+                        `;
+                    }
+                }, 2500);
                 return;
             }
 
+            renderFoundCardsInBox(mobile, matchedCards);
+        }
+
+        function renderFoundCardsInBox(mobile, matchedCards) {
+            const resultBox = document.getElementById("card-result-box");
             const cardsHtml = matchedCards.map((card, idx) => {
                 const isPdf = card.fileType === "application/pdf" || card.fileName.toLowerCase().endsWith(".pdf");
                 return `
@@ -669,29 +710,40 @@
             });
         }
 
+        function compressDataUrlIfImage(rawDataUrl) {
+            return new Promise((resolve) => {
+                if (!rawDataUrl || !rawDataUrl.startsWith("data:image/")) {
+                    resolve(rawDataUrl);
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 850;
+                    let w = img.width, h = img.height;
+                    if (w > maxW) {
+                        h = Math.round((h * maxW) / w);
+                        w = maxW;
+                    }
+                    const canvas = document.createElement("canvas");
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL("image/jpeg", 0.65));
+                };
+                img.onerror = () => resolve(rawDataUrl);
+                img.src = rawDataUrl;
+            });
+        }
+
         function readAndCompressFile(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onerror = reject;
-                reader.onload = () => {
+                reader.onload = async () => {
                     const raw = reader.result;
-                    if (file.type && file.type.startsWith("image/") && file.size > 250 * 1024) {
-                        const img = new Image();
-                        img.onload = () => {
-                            const maxW = 1200;
-                            let w = img.width, h = img.height;
-                            if (w > maxW) {
-                                h = Math.round((h * maxW) / w);
-                                w = maxW;
-                            }
-                            const canvas = document.createElement("canvas");
-                            canvas.width = w;
-                            canvas.height = h;
-                            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                            resolve(canvas.toDataURL("image/jpeg", 0.78));
-                        };
-                        img.onerror = () => resolve(raw);
-                        img.src = raw;
+                    if (file.type && file.type.startsWith("image/")) {
+                        const compressed = await compressDataUrlIfImage(raw);
+                        resolve(compressed);
                     } else {
                         resolve(raw);
                     }
@@ -751,11 +803,15 @@
         async function republishSingleCard(id) {
             const cardObj = readyCards.find(c => c.id === id);
             if (!cardObj) return;
-            if (!mqttClient || !mqttClient.connected) {
+            if (!isAnyBrokerConnected()) {
                 showToast("⏳ সার্ভারের সাথে যুক্ত হচ্ছে, ২ সেকেন্ড পর আবার চাপুন!", "error");
                 return;
             }
             showToast(`⏳ ${cardObj.fileName} মোবাইলের জন্য সার্ভারে পাঠানো হচ্ছে...`, "info");
+            if (cardObj.dataUrl && cardObj.dataUrl.startsWith("data:image/")) {
+                cardObj.dataUrl = await compressDataUrlIfImage(cardObj.dataUrl);
+                localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
+            }
             await publishCardToCloudChunked(cardObj);
             showToast(`✅ ${cardObj.fileName} এখন যেকোনো মোবাইলে দেখা যাবে!`, "success");
         }
@@ -775,21 +831,21 @@
             const target = readyCards.find(c => c.id === id);
             readyCards = readyCards.filter(c => c.id !== id);
             localStorage.setItem("narur_ayushman_cards", JSON.stringify(readyCards));
-            if (target && mqttClient && mqttClient.connected) {
+            if (target && isAnyBrokerConnected()) {
                 const mob = normalizeMobile(target.mobile);
                 const totalChunks = Math.ceil((target.dataUrl || "").length / CLOUD_CHUNK_SIZE);
                 for (let c = 0; c < totalChunks; c++) {
-                    mqttClient.publish(`${TOPIC_CARDS_BASE}/${mob}/${target.id}/part_${c}`, "", { qos: 1, retain: true });
+                    publishAllBrokers(`${TOPIC_CARDS_BASE}/${mob}/${target.id}/part_${c}`, "", { qos: 1, retain: true });
                 }
             }
             renderAdminTables();
         }
 
         // =====================================================================
-        // 6. CLOUD MQTT LIVE SYNC (CHUNKED RETAINED STORAGE FOR MOBILE SEARCH)
+        // 6. DUAL-BROKER CLOUD MQTT LIVE SYNC (EMQX + HIVEMQ FOR MOBILE DATA)
         // =====================================================================
         async function publishCardToCloudChunked(cardObj) {
-            if (!mqttClient || !mqttClient.connected || !cardObj || !cardObj.dataUrl) return;
+            if (!isAnyBrokerConnected() || !cardObj || !cardObj.dataUrl) return;
             const mob = normalizeMobile(cardObj.mobile);
             const raw = cardObj.dataUrl;
             const totalChunks = Math.ceil(raw.length / CLOUD_CHUNK_SIZE);
@@ -808,8 +864,8 @@
                     data: chunkData
                 };
                 const chunkTopic = `${TOPIC_CARDS_BASE}/${mob}/${cardObj.id}/part_${c}`;
-                mqttClient.publish(chunkTopic, JSON.stringify(packet), { qos: 1, retain: true });
-                await new Promise(r => setTimeout(r, 120));
+                publishAllBrokers(chunkTopic, JSON.stringify(packet), { qos: 1, retain: true });
+                await new Promise(r => setTimeout(r, 90));
             }
         }
 
@@ -853,7 +909,7 @@
                 renderAdminTables();
                 const curSearch = normalizeMobile(document.getElementById("search-mobile-input").value);
                 if (curSearch === assembledCard.mobile) {
-                    searchCustomerCard();
+                    renderFoundCardsInBox(assembledCard.mobile, readyCards.filter(c => normalizeMobile(c.mobile) === assembledCard.mobile));
                 }
             }
         }
@@ -876,34 +932,56 @@
                 updateSyncPill(true);
                 return;
             }
-            try {
-                mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-                    clientId: "narur_ayu_" + Math.random().toString(36).substring(2, 8),
-                    clean: true,
-                    reconnectPeriod: 3000
-                });
-                mqttClient.on("connect", () => {
-                    updateSyncPill(true);
-                    mqttClient.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
-                    mqttClient.subscribe(`${TOPIC_CARDS_BASE}/#`, { qos: 1 });
-                });
-                mqttClient.on("offline", () => updateSyncPill(false));
-                mqttClient.on("message", (topic, msg) => {
-                    const rawStr = msg.toString();
-                    if (!rawStr) return;
-                    try {
-                        const data = JSON.parse(rawStr);
-                        if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
-                            enquiries.unshift(data);
-                            localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
-                            renderAdminTables();
-                            showToast(`🔔 নতুন এনকোয়ারি (₹10): ${data.name} (${data.mobile})`, "success");
-                        } else if (topic.startsWith(TOPIC_CARDS_BASE)) {
-                            handleIncomingCardChunk(data);
-                        }
-                    } catch (e) {}
-                });
-            } catch (e) {}
+
+            const brokerUrls = [
+                "wss://broker.emqx.io:8084/mqtt",
+                "wss://broker.hivemq.com:8884/mqtt"
+            ];
+
+            brokerUrls.forEach((url, idx) => {
+                try {
+                    const client = mqtt.connect(url, {
+                        clientId: `narur_ayu_${idx}_${Math.random().toString(36).substring(2, 8)}`,
+                        clean: true,
+                        reconnectPeriod: 3000
+                    });
+
+                    client.on("connect", () => {
+                        updateSyncPill(true);
+                        client.subscribe(`${TOPIC_ENQUIRIES}/#`, { qos: 1 });
+                        client.subscribe(`${TOPIC_CARDS_BASE}/#`, { qos: 1 });
+                        client.subscribe(TOPIC_SEARCH_REQ, { qos: 1 });
+                    });
+
+                    client.on("offline", () => {
+                        if (!isAnyBrokerConnected()) updateSyncPill(false);
+                    });
+
+                    client.on("message", async (topic, msg) => {
+                        const rawStr = msg.toString();
+                        if (!rawStr) return;
+                        try {
+                            const data = JSON.parse(rawStr);
+                            if (topic === TOPIC_SEARCH_REQ && data.mobile) {
+                                const reqMob = normalizeMobile(data.mobile);
+                                const localMatches = readyCards.filter(c => normalizeMobile(c.mobile) === reqMob);
+                                for (const cardItem of localMatches) {
+                                    await publishCardToCloudChunked(cardItem);
+                                }
+                            } else if (topic.startsWith(TOPIC_ENQUIRIES) && data.id && !enquiries.some(e => e.id === data.id)) {
+                                enquiries.unshift(data);
+                                localStorage.setItem("narur_ayushman_enquiries", JSON.stringify(enquiries));
+                                renderAdminTables();
+                                showToast(`🔔 নতুন এনকোয়ারি (₹10): ${data.name} (${data.mobile})`, "success");
+                            } else if (topic.startsWith(TOPIC_CARDS_BASE)) {
+                                handleIncomingCardChunk(data);
+                            }
+                        } catch (e) {}
+                    });
+
+                    mqttClients.push(client);
+                } catch (e) {}
+            });
         }
 
         function escapeHtml(str) {
